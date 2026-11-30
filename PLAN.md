@@ -81,15 +81,11 @@ How the work is done:
 
 ### Paid checks
 
-- **RAG, confirm one score with a Claude judge.** On 2026-11-30, `-m rag`
-  with the Ollama judge (5.6 min, no judge cost) scored retrieval 1.00 on
-  both goldens (Contextual Precision and Recall) and Faithfulness 1.00. The
-  express golden failed Answer Relevancy at 0.60: the agent also offered
-  overnight shipping, which is now in the knowledge base, and the judge rated
-  those two sentences irrelevant. The 7B judge's reason contradicted its own
-  verdicts, so rerun `-m rag` with `JUDGE_PROVIDER=anthropic` (a few cents).
-  If Claude agrees, record it as a finding in the README's Results; changing
-  the RAG prompt waits (see Later).
+- **Refresh the README's Results with a full run** (`deepeval test run
+  evals/`, about $0.50, Claude judge). Its tables are from 2026-11-18, before
+  step 1, and the RAG row no longer holds: on 2026-11-30 the express golden
+  failed Answer Relevancy (0.50 Claude judge, 0.60 Ollama judge), recorded
+  as a finding under "What the results show".
 - **Synthesized goldens.** `evals/datasets/synthesized_goldens.json` has
   never been generated. `python -m evals.synthesize_goldens` reads
   `agents/data/policies.json` and needs only the judge's key.
@@ -139,9 +135,10 @@ Out of scope while the work focuses on the evals. Known candidates:
   asks "Can I upgrade to express shipping?", but the chatbot has no
   `get_shipping_options`. The turn stays as it is; giving the chatbot the
   tool waits.
-- **RAG answers that stay on the question.** If a Claude judge confirms the
-  Answer Relevancy finding under Paid checks, tell the RAG agent to answer
-  only what was asked.
+- **RAG answers that stay on the question.** Asked about express shipping,
+  the RAG agent also offers overnight shipping, and Answer Relevancy fails
+  (confirmed by both judges on 2026-11-30). Tell it to answer only what was
+  asked.
 
 ## References
 

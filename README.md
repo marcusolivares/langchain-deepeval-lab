@@ -150,6 +150,15 @@ What the results show:
   a gap in the tools: `ORDERS` stores each order's category, but
   `get_order_status` does not return it, so the agent cannot pick the right
   refund policy.
+- **A finding after the policies were merged into one file (2026-11-30,
+  `test_rag_agent` only).** Overnight shipping is now in the RAG knowledge
+  base. For *"How long does express shipping take and what does it cost?"*
+  the agent answered correctly, then also offered overnight shipping. Answer
+  Relevancy rated those sentences off-topic and the case failed: 0.50 with
+  the Claude judge (3 of 6 statements), 0.60 with a local `qwen2.5:7b` judge
+  through Ollama. Retrieval was right with both judges: the express policy
+  ranked first. The Claude-judged run took 67 s and $0.07; the Ollama one
+  took 5.6 minutes on a laptop CPU, with no judge cost.
 - **Changes since the Sonnet 4.6 run (2026-11-05).** Step Efficiency rose
   from 0.53 to 0.82, since the agent now calls `get_order_status` before
   asking. `test_chatbot_geval` now passes (0.60 → 0.80). With this few test
