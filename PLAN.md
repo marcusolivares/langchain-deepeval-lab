@@ -1,7 +1,7 @@
 # Refactor plan
 
-The remaining refactor steps for this repo. Steps 1, 2, 3 and 5 and an MCP bug
-fix are done (see below); this file lists what is left so the work can continue on
+The remaining refactor steps for this repo. Steps 1 to 5 and an MCP bug fix
+are done (see below); this file lists what is left so the work can continue on
 any machine. Delete it once the plan is finished.
 
 ## Picking this up
@@ -12,7 +12,7 @@ Setup on a new machine (from [CLAUDE.md](CLAUDE.md)):
 pip install -r requirements.txt
 git config core.hooksPath .githooks   # Conventional Commits hook
 cp .env.example .env                  # then fill in the keys
-pytest                                # offline tests: should be 28 passed, 1 xfailed
+pytest                                # offline tests: should be 33 passed, 1 xfailed
 ```
 
 `.vscode/` is gitignored, so recreate it by hand if you use VS Code:
@@ -51,6 +51,13 @@ How the work is done:
   before it is committed. Commit messages follow Conventional Commits.
 - **Showcase, not lesson.** Docs and comments describe what the project does
   and shows, with no course or lesson wording.
+- **Evals first.** The work focuses on the evals. Changes to what the bots can
+  do (new tools, tool fixes, prompt changes) wait: see
+  [Later](#later-agent-and-tool-improvements).
+- **Free judging.** `JUDGE_PROVIDER=ollama` judges with a local model at no
+  cost (setup in CLAUDE.md); the bots on Claude still cost a few cents per
+  suite. Its scores are not comparable with Claude's, so confirm a finding
+  with a Claude judge before acting on it.
 
 ## Done
 
@@ -67,36 +74,25 @@ How the work is done:
 | `7efa6d9` | test(evals): tool-correctness golden for the MCP tool `get_shipping_options` (paid run passed) |
 | `1c60f80` | refactor(evals): `PromptAlignmentMetric` scores `plain.PERSONA` and `plain.REPLY_STYLE`; with `TOOL_USE` it scored 0.0, since it cannot see tool calls |
 | `a9f57fd` | fix(agents): step 1, the shop data has one copy in `agents/data/` (`orders.json`, `policies.json`); conflicting values settled in the commit body |
+| `41fb41d` | feat(evals): `JUDGE_PROVIDER=ollama` judges with a local `qwen2.5:7b`; `get_judge()` raises DeepEval's per-metric timeout to 1800 s |
+| `17af104` | fix(agents): step 4, the chatbot makes at most `MAX_MODEL_CALLS` model calls per turn; `run_tool()` returns an unknown tool or invalid arguments to the model as an error `ToolMessage` |
 
 ## Remaining
 
-### Step 1 follow-up: paid checks
+### Paid checks
 
-- Rerun `deepeval test run evals/ -m rag`: both goldens in
-  `evals/datasets/rag_agent.json` changed (express is $12.99, the electronics
-  answer no longer mentions refund time, which is its own policy, `POLICIES["refunds"]["payment"]`).
-- `evals/datasets/synthesized_goldens.json` has never been generated, so there
-  is nothing to regenerate; `python -m evals.synthesize_goldens` now reads
-  `agents/data/policies.json` and no longer needs `OPENAI_API_KEY`.
-
-### Step 4: chatbot loop (`agents/chatbot.py`)
-
-- `while True` (line 97) has no step limit. Add a maximum number of model
-  calls per turn.
-- `TOOLS_BY_NAME[tc["name"]]` (line 107) raises `KeyError` when the model
-  names a tool that does not exist. Return an error `ToolMessage` instead, so
-  the model can recover.
-- The docstring (lines 14–17) says the manual loop is needed to keep the
-  history across turns. That is no longer true: `create_agent` with an
-  `InMemorySaver` checkpointer and a `thread_id` keeps the full history.
-  Recommended: keep the manual loop as the one bot that shows `bind_tools()`
-  directly, and correct the docstring.
-- Offline tests with the fake model (`tests/fakes.py`): the step limit, and an
-  unknown tool name.
-- Turn 4 of `SUPPORT_CONVERSATION` in `evals/common.py` asks
-  about express shipping, but the chatbot has no shipping tool. Either give it
-  `get_shipping_options` or change the turn. This changes eval scores (paid
-  rerun).
+- **RAG, confirm one score with a Claude judge.** On 2026-11-30, `-m rag`
+  with the Ollama judge (5.6 min, no judge cost) scored retrieval 1.00 on
+  both goldens (Contextual Precision and Recall) and Faithfulness 1.00. The
+  express golden failed Answer Relevancy at 0.60: the agent also offered
+  overnight shipping, which is now in the knowledge base, and the judge rated
+  those two sentences irrelevant. The 7B judge's reason contradicted its own
+  verdicts, so rerun `-m rag` with `JUDGE_PROVIDER=anthropic` (a few cents).
+  If Claude agrees, record it as a finding in the README's Results; changing
+  the RAG prompt waits (see Later).
+- **Synthesized goldens.** `evals/datasets/synthesized_goldens.json` has
+  never been generated. `python -m evals.synthesize_goldens` reads
+  `agents/data/policies.json` and needs only the judge's key.
 
 ### Step 6: packaging, layout and CI
 
@@ -128,14 +124,24 @@ evals/           paid, deepeval test run
 .github/workflows/  tests.yml (PR), evals.yml (manual/nightly)
 ```
 
-### Open bug, decide separately
+### Later: agent and tool improvements
 
-`get_order_status` does not return the order's category, so the agent cannot
-look up the refund policy for "I want to return order ORD-2099". The README's
-Results section presents this as a real finding. A strict `xfail` in
-`tests/test_shop_tools.py` and a non-strict one in `evals/datasets/agent_quality.json`
-record it. To fix it, include the category in the tool's output and remove
-both marks. Confirming the eval now passes needs a paid run.
+Out of scope while the work focuses on the evals. Known candidates:
+
+- **Order category bug.** `get_order_status` does not return the order's
+  category, so the agent cannot look up the refund policy for "I want to
+  return order ORD-2099". The README's Results section presents this as a
+  real finding. A strict `xfail` in `tests/test_shop_tools.py` and a
+  non-strict one in `evals/datasets/agent_quality.json` record it. To fix it,
+  include the category in the tool's output and remove both marks.
+  Confirming the eval now passes needs a paid run.
+- **Shipping questions in the chatbot.** Turn 4 of `SUPPORT_CONVERSATION`
+  asks "Can I upgrade to express shipping?", but the chatbot has no
+  `get_shipping_options`. The turn stays as it is; giving the chatbot the
+  tool waits.
+- **RAG answers that stay on the question.** If a Claude judge confirms the
+  Answer Relevancy finding under Paid checks, tell the RAG agent to answer
+  only what was asked.
 
 ## References
 
