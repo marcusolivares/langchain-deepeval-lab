@@ -6,8 +6,9 @@ in-memory policy knowledge base instead of calling fixed lookup functions.
 
 Architecture:
   - Retriever: search_policies (tools/policy_search.py), semantic search over
-    9 policy documents embedded with Voyage AI, returns the top-3 chunks
-  - LLM: from config.py, Claude by default (same as plain.py, just with retrieval instead of hard-coded data)
+    the policies in agents/data/policies.json embedded with Voyage AI, returns
+    the top-3 chunks
+  - LLM: from config.py, Claude by default (same as plain.py, just with retrieval instead of lookup tools)
   - Instrumentation: DeepEval CallbackHandler + @observe, same 4-line pattern
 
 What's new vs instrumented.py:

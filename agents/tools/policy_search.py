@@ -4,7 +4,7 @@ policy_search.py
 The RAG agent's retriever: a small policy knowledge base, the in-memory vector
 store built from it, and the search_policies tool that queries it.
 
-  - Knowledge base: 9 policy documents, one chunk each
+  - Knowledge base: every policy in agents/data/policies.json, one chunk each
   - Embeddings: Voyage AI (voyage-4-lite)
   - Vector store: langchain_core InMemoryVectorStore (no external DB needed)
   - Tool: search_policies(query), semantic search returning the top-3 chunks
@@ -21,48 +21,13 @@ from langchain_core.tools import tool
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_voyageai import VoyageAIEmbeddings
 
+from agents.data import POLICIES
+
 
 # ---------------------------------------------------------------------------
-# Knowledge base — product and shipping policies as plain-text documents.
+# Knowledge base — every policy text in agents/data/policies.json, one chunk each.
 # ---------------------------------------------------------------------------
-POLICY_DOCS = [
-    # Refund policies
-    "Electronics refund policy: Electronics can be returned within 15 days of delivery, "
-    "provided the item is unopened and in its original packaging. Opened electronics are "
-    "non-returnable unless faulty. Refunds are processed within 5–7 business days.",
-
-    "Clothing refund policy: Clothing items can be returned within 30 days of delivery "
-    "with all original tags still attached. Items must be unworn and unwashed. "
-    "Refunds are issued to the original payment method within 3–5 business days.",
-
-    "Food refund policy: Food and perishable items are non-returnable for health and "
-    "safety reasons. If your food order arrived damaged or spoiled, contact support "
-    "within 24 hours and we will issue a full refund or replacement.",
-
-    "Furniture refund policy: Furniture can be returned within 30 days if unassembled "
-    "and in original packaging. Assembled furniture cannot be returned unless defective. "
-    "Return shipping costs are the customer's responsibility.",
-
-    "Jewellery refund policy: Jewellery and personalised items are non-returnable unless "
-    "received in a damaged or incorrect condition. Please inspect items upon delivery.",
-
-    # Shipping policies
-    "Standard shipping policy: Standard shipping takes 5–7 business days. "
-    "Orders over $50 qualify for free standard shipping. Tracking information is "
-    "emailed once the order ships.",
-
-    "Express shipping policy: Express shipping takes 1–2 business days and costs $15. "
-    "Express orders placed before 2 PM are dispatched the same day.",
-
-    "International shipping policy: International orders ship via courier and take "
-    "10–21 business days. Customs duties and import taxes are the buyer's responsibility. "
-    "We ship to over 50 countries.",
-
-    # Order management
-    "Order cancellation policy: Orders can be cancelled within 1 hour of placement "
-    "for a full refund. After 1 hour, the order enters fulfilment and cannot be "
-    "cancelled. Contact support immediately if you need to cancel.",
-]
+POLICY_DOCS = [text for topic in POLICIES.values() for text in topic.values()]
 
 
 # ---------------------------------------------------------------------------

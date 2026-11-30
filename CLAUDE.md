@@ -18,7 +18,7 @@ Copy `.env.example` to `.env` (gitignored) and fill it in:
 LLM_PROVIDER=anthropic              # anthropic (default) or openai: who runs the agents/chatbot
 JUDGE_PROVIDER=openai               # optional: who judges the evals (defaults to LLM_PROVIDER)
 ANTHROPIC_API_KEY=sk-ant-...        # needed when a provider is anthropic
-OPENAI_API_KEY=sk-...               # needed when a provider is openai, and by evals/synthesize_goldens.py
+OPENAI_API_KEY=sk-...               # needed when a provider is openai
 VOYAGE_API_KEY=...                  # RAG agent embeddings (Voyage AI)
 CONFIDENT_API_KEY=confident_us_...  # optional: stream traces to Confident AI dashboard
 ```
@@ -55,7 +55,7 @@ deepeval test run evals/ -m smoke               # one suite per bot, about half 
 deepeval test run evals/ -m rag                 # one bot: agent, rag or chatbot
 deepeval test run evals/test_agent_quality.py   # one file
 
-python -m evals.synthesize_goldens              # regenerate the goldens test_agent_synthesized scores (paid, needs OPENAI_API_KEY)
+python -m evals.synthesize_goldens              # regenerate the goldens test_agent_synthesized scores (paid)
 ```
 
 | File | Marker | Metrics |
@@ -83,19 +83,19 @@ Switch vendor per run without editing `.env`: `LLM_PROVIDER=openai python -m age
 | `agents/instrumented.py` | `plain.build_agent()` plus the tools loaded from `tools/mcp_server.py`, with DeepEval instrumentation. The agent evals import `support_agent` from here. |
 | `agents/rag.py` | Agent with one tool, `search_policies`. Retrieved chunks are forwarded to the trace as `retrieval_context`. |
 | `agents/chatbot.py` | Multi-turn chatbot that runs its own tool-call loop over a model with `bind_tools()`, returning `(reply, history, tools_called)` per turn. |
+| `agents/data/` | The only copy of the ShopEasy demo data: `orders.json` and `policies.json` load as `ORDERS` and `POLICIES` (by topic, then name: `POLICIES["shipping"]["express"]`). `get_refund_policy` reads `POLICIES["returns"]`, `get_shipping_options` `POLICIES["shipping"]`, the RAG knowledge base gets one chunk per policy, and `evals/synthesize_goldens.py` one context per topic. Change a fact here, never in a tool. |
 | `agents/tools/` | Every tool the bots call. New tools go here, not in the agent modules. |
-| `agents/tools/shop.py` | The ShopEasy demo data (`ORDERS`, `REFUND_POLICIES`) and the two `@tool` functions `get_order_status` and `get_refund_policy`, listed in `SHOP_TOOLS`, which the agents and the chatbot are built with. |
-| `agents/tools/policy_search.py` | The RAG retriever: 9 policy documents in an `InMemoryVectorStore` with Voyage AI embeddings, the `search_policies` tool, and `retrieved_chunks()`, which pulls the chunks out of a run's `ToolMessage` artifacts. |
-| `agents/tools/mcp_server.py` | MCP server exposing `get_shipping_options`, started over stdio by `agents/instrumented.py` by file path. |
-| `policies.txt` | Source document for `evals/synthesize_goldens.py`. |
+| `agents/tools/shop.py` | The two `@tool` functions `get_order_status` and `get_refund_policy`, listed in `SHOP_TOOLS`, which the agents and the chatbot are built with. |
+| `agents/tools/policy_search.py` | The RAG retriever: one chunk per policy in an `InMemoryVectorStore` with Voyage AI embeddings, the `search_policies` tool, and `retrieved_chunks()`, which pulls the chunks out of a run's `ToolMessage` artifacts. |
+| `agents/tools/mcp_server.py` | MCP server exposing `get_shipping_options`, started over stdio by `agents/instrumented.py` as a module from the project root, so it can import `agents.data`. |
 | `pytest.ini` | Points plain `pytest` at `tests/` and registers the `smoke`, `agent`, `rag` and `chatbot` markers (`--strict-markers`, so a typo fails). |
 | `tests/conftest.py` | Sets fake API keys, opts out of DeepEval telemetry and turns off trace upload to Confident AI (`CONFIDENT_TRACING_ENABLED=NO`), before any project module loads `.env`. |
 | `tests/fakes.py` | `FakeToolCallingModel` (a `GenericFakeChatModel` with a no-op `bind_tools()`), `fake_model(*replies)` and `tool_call(name, **args)` for scripting a model's replies. |
-| `tests/test_*.py` | Offline tests of the tools, the retriever, the agent loops (fake model, real tools and MCP server), `traced()`, `run_conversation()`, `load_goldens()` and every saved dataset. |
+| `tests/test_*.py` | Offline tests of the tools, the shop data (the tools and the RAG chunks agree), the retriever, the agent loops (fake model, real tools and MCP server), `traced()`, `run_conversation()`, `load_goldens()` and every saved dataset. |
 | `evals/common.py` | Shared eval helpers: `get_judge()`, `RUN_ASYNC`, `load_goldens()`, `traced()` and the traced runners built with it (`run_support_agent`, `run_rag_support_agent`), `SYNTHESIZED_GOLDENS`, and the chatbot conversation driver `run_conversation()`. |
 | `evals/conftest.py` | Refuses plain `pytest` runs, and provides the session-scoped `support_conversation` fixture so the two chatbot evals share one paid conversation. |
 | `evals/datasets/*.json` | The goldens, one file per eval, loaded with `load_goldens(name)` as pytest params named after their input. A golden whose `additional_metadata` has an `xfail` reason is marked as a non-strict expected failure. `synthesized_goldens.json` is generated, the others are written by hand. |
-| `evals/synthesize_goldens.py` | Generates goldens from `policies.txt` with DeepEval's Synthesizer and saves them to `evals/datasets/synthesized_goldens.json`. |
+| `evals/synthesize_goldens.py` | Generates goldens from `agents/data/policies.json` with DeepEval's Synthesizer and saves them to `evals/datasets/synthesized_goldens.json`. |
 | `evals/test_*.py` | The evals listed under Running. |
 
 ## Architecture
@@ -157,8 +157,7 @@ The eval side adds the rest with `traced()` from `evals/common.py`: it wraps the
 - **`test_agent_untraced.py` scores low on purpose**: it passes a plain `LLMTestCase` with no trace, so the judge cannot see the tool call and assumes the answer is made up. `test_agent_tracing.py` runs the same check on a trace and passes. Kept as a baseline that shows why trace-level evals matter, and marked `xfail` so it does not fail the run.
 - **Known agent bug, marked `xfail`**: in `test_agent_quality.py`, the ORD-2099 return question (`xfail` in `evals/datasets/agent_quality.json`) fails because `get_order_status` does not return the order's category, so the agent cannot look up the refund policy. The `xfail` is non-strict: once the tool is fixed the case reports `XPASS`; remove the mark then. `tests/test_shop_tools.py` checks the same gap for free with a strict `xfail`, which fails the run once the tool is fixed.
 - **`PromptAlignmentMetric` cannot see tool calls**: it judges the input and the reply only, so it scores a tool-use instruction as ignored (0.0) even when the agent used the tools. `test_agent_quality.py` passes it only `PERSONA` and `REPLY_STYLE` from `agents/plain.py`; tool use is scored on the trace by `ToolCorrectnessMetric` and `StepEfficiencyMetric`.
-- **Synthesizer needs OpenAI**: DeepEval has no Anthropic or Voyage embedder, so `evals/synthesize_goldens.py` embeds `policies.txt` with OpenAI even when the judge is Claude. The evals themselves only read the saved goldens.
-- **Voyage free tier is 3 requests/minute**: `agents/tools/policy_search.py` embeds its 9 documents on the first search (one request) and each search embeds its query, so repeated RAG runs within a minute hit `RateLimitError` until a payment method is added.
+- **Voyage free tier is 3 requests/minute**: `agents/tools/policy_search.py` embeds the policy chunks on the first search (one request) and each search embeds its query, so repeated RAG runs within a minute hit `RateLimitError` until a payment method is added.
 - **Windows console encoding**: when stdout is piped, Python on Windows encodes with cp1252 and crashes on emoji in model replies. Set `PYTHONIOENCODING=utf-8`.
 - **`create_react_agent` deprecation**: migrated to `from langchain.agents import create_agent` with `system_prompt=` replacing `prompt=`. Requires the `langchain` base package.
 - **Old `_make_hashable` patch**: DeepEval 4.0.4 crashed `ToolCorrectnessMetric` on unhashable `ToolMessage` objects and was patched by hand in the venv. DeepEval 4.3.1 runs `test_agent_tracing.py` without the patch.

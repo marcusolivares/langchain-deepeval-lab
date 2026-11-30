@@ -1,0 +1,23 @@
+{
+  "orders": {
+    "status": "Orders are tracked by order ID. An order goes through three stages: Processing, Shipped and Delivered. Customers can check an order's status at any time by giving its order ID to support.",
+    "cancellation": "Orders can be cancelled within 1 hour of placement for a full refund. After 1 hour the order enters fulfilment and cannot be cancelled. Once an order has shipped, its shipping method cannot be changed."
+  },
+  "shipping": {
+    "standard": "Standard shipping takes 3–5 business days and is free on orders over $50. Tracking information is emailed once the order ships.",
+    "express": "Express shipping takes 1–2 business days and costs $12.99. Express orders placed before 2 PM are dispatched the same day.",
+    "overnight": "Overnight shipping delivers the next business day and costs $24.99.",
+    "international": "International orders ship by courier to over 50 countries and take 10–21 business days. Customs duties and import taxes are the buyer's responsibility."
+  },
+  "returns": {
+    "electronics": "Electronics can be returned within 15 days of delivery if unopened and in the original packaging. Opened electronics can only be returned if faulty.",
+    "clothing": "Clothing can be returned within 30 days of delivery with all original tags attached. Items must be unworn and unwashed.",
+    "food": "Food and perishable items cannot be returned, for health and safety reasons. If a food order arrives damaged or spoiled, contact support within 48 hours of delivery for a full refund or a replacement.",
+    "furniture": "Furniture can be returned within 30 days of delivery if unassembled and in the original packaging. Assembled furniture can only be returned if defective. Return shipping costs are the customer's responsibility.",
+    "jewellery": "Jewellery and personalised items cannot be returned unless they arrive damaged or are not what was ordered. Inspect them on delivery."
+  },
+  "refunds": {
+    "payment": "Approved returns are refunded to the original payment method within 5–7 business days. Store credit is available instead and is issued within 1 business day.",
+    "damaged items": "If an item arrives damaged or defective, contact support within 48 hours of delivery. ShopEasy arranges a free return and sends a replacement or issues a full refund."
+  }
+}

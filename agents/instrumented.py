@@ -65,12 +65,14 @@ def with_sync_call(mcp_tool: StructuredTool) -> StructuredTool:
 def load_mcp_tools() -> list:
     """Start mcp_server.py over stdio and return its tools as LangChain tools.
 
-    Runs on the first build_agent() call, not at import.
+    The server runs as a module from the project root, so it can import
+    agents.data. Runs on the first build_agent() call, not at import.
     """
     client = MultiServerMCPClient({
         "shopease": {
             "command": sys.executable,
-            "args": [str(Path(__file__).resolve().parent / "tools" / "mcp_server.py")],
+            "args": ["-m", "agents.tools.mcp_server"],
+            "cwd": str(Path(__file__).resolve().parent.parent),
             "transport": "stdio",
         }
     })

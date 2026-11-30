@@ -1,0 +1,5 @@
+{
+  "ORD-1042": {"status": "Shipped",    "eta": "2026-05-13", "category": "electronics"},
+  "ORD-2099": {"status": "Delivered",  "eta": "2026-05-08", "category": "clothing"},
+  "ORD-7777": {"status": "Processing", "eta": "2026-05-15", "category": "food"}
+}

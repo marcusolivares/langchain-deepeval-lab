@@ -6,26 +6,13 @@ The ShopEasy demo data and the two tools every support bot shares:
   - get_refund_policy(category) -> refund rules
 
 Kept in one place so the agents and the chatbot answer from the same data.
+The data itself lives in agents/data: the orders in orders.json, the refund
+rules under "returns" in policies.json.
 """
 
 from langchain_core.tools import tool
 
-
-# ---------------------------------------------------------------------------
-# Fake in-memory data — keeps the demo offline and deterministic.
-# ---------------------------------------------------------------------------
-ORDERS = {
-    "ORD-1042": {"status": "Shipped",    "eta": "2026-05-13", "category": "electronics"},
-    "ORD-2099": {"status": "Delivered",  "eta": "2026-05-08", "category": "clothing"},
-    "ORD-7777": {"status": "Processing", "eta": "2026-05-15", "category": "food"},
-}
-
-REFUND_POLICIES = {
-    "electronics": "Electronics can be returned within 15 days, unopened.",
-    "clothing":    "Clothing can be returned within 30 days with tags attached.",
-    "food":        "Food items are non-returnable for safety reasons.",
-    "furniture":   "Furniture can be returned within 30 days if unassembled.",
-}
+from agents.data import ORDERS, POLICIES
 
 
 # ---------------------------------------------------------------------------
@@ -52,7 +39,7 @@ def get_refund_policy(category: str) -> str:
     Args:
         category: Product category, e.g. electronics, clothing, food.
     """
-    policy = REFUND_POLICIES.get(category.lower())
+    policy = POLICIES["returns"].get(category.lower())
     if not policy:
         return f"No refund policy on file for '{category}'."
     return policy

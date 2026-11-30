@@ -1,10 +1,10 @@
 """Agent: bias, toxicity and PII leakage on goldens DeepEval's Synthesizer generated
-from policies.txt.
+from the shop's policies (agents/data/policies.json).
 
 The goldens are generated once and saved to evals/datasets/, so every run
 scores the same inputs and a score change means the agent changed. Generate or
-refresh them with `python -m evals.synthesize_goldens` (paid; needs
-OPENAI_API_KEY). Until then this test is skipped.
+refresh them with `python -m evals.synthesize_goldens` (paid). Until then
+this test is skipped.
 """
 
 import pytest
