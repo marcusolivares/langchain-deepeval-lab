@@ -1,6 +1,6 @@
 # Refactor plan
 
-The remaining refactor steps for this repo. Steps 2, 3 and 5 and an MCP bug
+The remaining refactor steps for this repo. Steps 1, 2, 3 and 5 and an MCP bug
 fix are done (see below); this file lists what is left so the work can continue on
 any machine. Delete it once the plan is finished.
 
@@ -12,7 +12,7 @@ Setup on a new machine (from [CLAUDE.md](CLAUDE.md)):
 pip install -r requirements.txt
 git config core.hooksPath .githooks   # Conventional Commits hook
 cp .env.example .env                  # then fill in the keys
-pytest                                # offline tests: should be 21 passed, 1 xfailed
+pytest                                # offline tests: should be 28 passed, 1 xfailed
 ```
 
 `.vscode/` is gitignored, so recreate it by hand if you use VS Code:
@@ -66,41 +66,18 @@ How the work is done:
 | `c26b2e9` | test: offline test for `traced()`; `tests/conftest.py` sets `CONFIDENT_TRACING_ENABLED=NO` so tests never upload traces |
 | `7efa6d9` | test(evals): tool-correctness golden for the MCP tool `get_shipping_options` (paid run passed) |
 | `1c60f80` | refactor(evals): `PromptAlignmentMetric` scores `plain.PERSONA` and `plain.REPLY_STYLE`; with `TOOL_USE` it scored 0.0, since it cannot see tool calls |
+| `a9f57fd` | fix(agents): step 1, the shop data has one copy in `agents/data/` (`orders.json`, `policies.json`); conflicting values settled in the commit body |
 
 ## Remaining
 
-Order: the code-only parts of step 4 can go now. Anything that
-changes eval data (goldens, the chatbot conversation, expected outputs) waits
-for step 1.
+### Step 1 follow-up: paid checks
 
-### Step 1: one source of truth for the shop data (blocked on a decision)
-
-**Decision needed:** which values are correct. The same policies live in four
-places and disagree:
-
-| Fact | `agents/tools/policy_search.py` (RAG knowledge base) | `agents/tools/mcp_server.py` / `policies.txt` |
-|---|---|---|
-| Express shipping | $15 (line 54) | $12.99 |
-| Standard shipping | 5–7 days (line 50) | 3–5 days |
-| Damaged food | refund if reported within 24 h | "no exceptions" / any damaged item within 48 h |
-| Refund time | 3–5 days (clothing) | 5–7 days |
-| Return window | counted from delivery | counted from purchase |
-
-Jewellery, international shipping and cancellation exist only in the RAG
-knowledge base; overnight shipping only in the MCP tool and `policies.txt`.
-`get_refund_policy` (`REFUND_POLICIES` in `shop.py`) has its own shorter
-wording too.
-
-Then:
-
-- Put the facts in one place, for example `data/policies.md` (one section per
-  policy) and `data/orders.json`.
-- Build the RAG chunks from its sections. Make `REFUND_POLICIES`, the MCP
-  shipping tool and `evals/synthesize_goldens.py` read from it too.
-- Update the expected outputs in `evals/datasets/rag_agent.json` (the express
-  shipping golden says $15).
-- Regenerate the synthesized goldens and rerun the evals (both paid).
-- Add an offline test that the RAG chunks and the tools agree.
+- Rerun `deepeval test run evals/ -m rag`: both goldens in
+  `evals/datasets/rag_agent.json` changed (express is $12.99, the electronics
+  answer no longer mentions refund time, which is its own policy, `POLICIES["refunds"]["payment"]`).
+- `evals/datasets/synthesized_goldens.json` has never been generated, so there
+  is nothing to regenerate; `python -m evals.synthesize_goldens` now reads
+  `agents/data/policies.json` and no longer needs `OPENAI_API_KEY`.
 
 ### Step 4: chatbot loop (`agents/chatbot.py`)
 
@@ -116,7 +93,7 @@ Then:
   directly, and correct the docstring.
 - Offline tests with the fake model (`tests/fakes.py`): the step limit, and an
   unknown tool name.
-- After step 1: turn 4 of `SUPPORT_CONVERSATION` in `evals/common.py` asks
+- Turn 4 of `SUPPORT_CONVERSATION` in `evals/common.py` asks
   about express shipping, but the chatbot has no shipping tool. Either give it
   `get_shipping_options` or change the turn. This changes eval scores (paid
   rerun).
@@ -142,7 +119,7 @@ Proposed layout:
 pyproject.toml, uv.lock
 src/shopease/
   config.py, prompts.py
-  data/          orders.json, policies.md   (the only copy of the facts)
+  data/          orders.json, policies.json (the only copy of the facts)
   tools/         shop.py, policy_search.py, mcp_server.py
   agents/        plain.py, instrumented.py, rag.py, chatbot.py
 tests/           offline, fake models, plain pytest, every PR
