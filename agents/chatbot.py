@@ -8,13 +8,20 @@ LLM_PROVIDER=openai). LangChain's bind_tools() translates the tools into
 each vendor's own tool-calling format, so one loop works for both.
 
 Tools available (shared with the agents via tools/shop.py):
-  - get_order_status(order_id)   → real-time shipping status from in-memory DB
+  - get_order_status(order_id)   → shipping status of a demo order
   - get_refund_policy(category)  → refund rules per product category
 
-Unlike plain.py (which delegates the tool-call loop to LangGraph),
-this chatbot manages the loop manually so the full message history — including
-tool calls and tool results — is preserved across turns. This is what makes
-multi-turn evaluation possible with DeepEval.
+Unlike plain.py, which hands the tool-call loop to LangGraph's create_agent(),
+this chatbot runs the loop itself over a model with bind_tools(): the bare
+mechanism an agent framework wraps. The loop is not what keeps the history
+(create_agent() with a checkpointer and a thread_id does that too): the caller
+keeps it and passes it back on every turn.
+
+The loop guards against two model mistakes:
+  - it makes at most MAX_MODEL_CALLS model calls per turn, then gives up with
+    GIVE_UP_REPLY instead of looping forever
+  - a call to a tool that does not exist, or with invalid arguments, gets an
+    error ToolMessage back, so the model can correct itself
 
 chat() returns:
   - reply        : the final assistant text shown to the user
@@ -32,12 +39,23 @@ How to run standalone:
 
 from functools import cache
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
+from pydantic import ValidationError
 
 from config import get_chat_model
 from agents.tools.shop import SHOP_TOOLS
 
 TOOLS_BY_NAME = {t.name: t for t in SHOP_TOOLS}
+
+# A turn that needs more model calls than this is stuck calling tools.
+MAX_MODEL_CALLS = 5
+GIVE_UP_REPLY = "Sorry, I couldn't finish that request. Could you rephrase it?"
 
 # ---------------------------------------------------------------------------
 # System prompt
@@ -71,6 +89,29 @@ def default_model():
 
 
 # ---------------------------------------------------------------------------
+# run_tool() — one tool call; a mistake the model can fix comes back as an error
+# ---------------------------------------------------------------------------
+def run_tool(tool_call: dict) -> ToolMessage:
+    """Run one tool call the model asked for and return the result as a ToolMessage.
+
+    An unknown tool name or invalid arguments are the model's mistakes, so they
+    come back as an error ToolMessage the model can read and correct. Any other
+    exception is a bug in the tool and is raised.
+    """
+    name, call_id = tool_call["name"], tool_call["id"]
+    tool = TOOLS_BY_NAME.get(name)
+    if tool is None:
+        available = ", ".join(TOOLS_BY_NAME)
+        error = f"Error: there is no tool named {name!r}. Available tools: {available}."
+    else:
+        try:
+            return ToolMessage(tool.invoke(tool_call["args"]), tool_call_id=call_id)
+        except ValidationError as e:
+            error = f"Error: invalid arguments for {name}: {e}"
+    return ToolMessage(error, tool_call_id=call_id, status="error")
+
+
+# ---------------------------------------------------------------------------
 # chat() — one user turn, returns reply + updated history + tools used
 # ---------------------------------------------------------------------------
 def chat(
@@ -82,7 +123,8 @@ def chat(
     Send one user message, handle any tool calls, return the final reply.
 
     model is a chat model with the tools bound, as build_model() returns;
-    default_model() unless given.
+    default_model() unless given. A turn makes at most MAX_MODEL_CALLS model
+    calls; if the model is still calling tools then, the reply is GIVE_UP_REPLY.
 
     Returns:
         reply        : final assistant text
@@ -94,7 +136,7 @@ def chat(
     history = history + [HumanMessage(user_message)]
     tools_called = []
 
-    while True:
+    for _ in range(MAX_MODEL_CALLS):
         response = model.invoke([SystemMessage(SYSTEM_PROMPT)] + history)
         history = history + [response]
 
@@ -104,13 +146,18 @@ def chat(
 
         # Execute every tool the model requested, then loop back
         for tc in response.tool_calls:
-            result = TOOLS_BY_NAME[tc["name"]].invoke(tc["args"])
+            message = run_tool(tc)
             tools_called.append({
                 "name":   tc["name"],
                 "args":   tc["args"],
-                "result": result,
+                "result": message.content,
             })
-            history = history + [ToolMessage(result, tool_call_id=tc["id"])]
+            history = history + [message]
+
+    # Still calling tools after MAX_MODEL_CALLS: stop, and keep the reply the
+    # customer sees in the history so the next turn starts from it.
+    history = history + [AIMessage(GIVE_UP_REPLY)]
+    return GIVE_UP_REPLY, history, tools_called
 
 
 # ---------------------------------------------------------------------------

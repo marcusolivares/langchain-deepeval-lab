@@ -69,3 +69,38 @@ def test_chatbot_carries_history_into_the_next_turn():
     assert reply == "You're welcome."
     assert tools_called == []
     assert [m.text for m in history] == ["Hello", "Hi!", "Thanks", "You're welcome."]
+
+
+def test_chatbot_gives_up_after_max_model_calls():
+    # One more tool call than the limit allows: a loop without a limit would
+    # make that call too, and use up the script instead of stopping.
+    looping = [tool_call("get_order_status", order_id="ORD-1042")] * (chatbot.MAX_MODEL_CALLS + 1)
+    model = chatbot.build_model(fake_model(*looping))
+    reply, history, tools_called = chatbot.chat("Where is ORD-1042?", [], model=model)
+
+    assert reply == chatbot.GIVE_UP_REPLY
+    assert len(tools_called) == chatbot.MAX_MODEL_CALLS
+    assert history[-1].text == chatbot.GIVE_UP_REPLY
+
+
+def test_chatbot_answers_an_unknown_tool_with_an_error_the_model_sees():
+    model = chatbot.build_model(
+        fake_model(tool_call("cancel_order", order_id="ORD-1042"), "I can't cancel orders.")
+    )
+    reply, history, tools_called = chatbot.chat("Cancel ORD-1042", [], model=model)
+
+    assert reply == "I can't cancel orders."
+    [error] = [m for m in history if isinstance(m, ToolMessage)]
+    assert error.status == "error"
+    assert error.content.startswith("Error: there is no tool named 'cancel_order'.")
+    assert tools_called[0]["result"] == error.content
+
+
+def test_chatbot_answers_invalid_tool_arguments_with_an_error_the_model_sees():
+    model = chatbot.build_model(fake_model(tool_call("get_order_status"), "Which order?"))
+    reply, history, _ = chatbot.chat("Where is my order?", [], model=model)
+
+    assert reply == "Which order?"
+    [error] = [m for m in history if isinstance(m, ToolMessage)]
+    assert error.status == "error"
+    assert error.content.startswith("Error: invalid arguments for get_order_status:")
