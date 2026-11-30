@@ -1,14 +1,42 @@
-"""The helpers in evals/common.py that need no judge."""
+"""The helpers in evals/common.py, tested without calling a judge."""
 
 import json
+import os
 
 import pytest
 from deepeval.dataset import Golden
+from deepeval.models import OllamaModel
 from deepeval.test_case import ToolCall
 from deepeval.tracing.context import current_trace_context
 
+from config import MODELS
 from evals import common
-from evals.common import DATASETS, load_goldens, run_conversation, traced
+from evals.common import DATASETS, get_judge, load_goldens, run_conversation, traced
+
+TIMEOUT = "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE"
+
+
+@pytest.fixture
+def environ(monkeypatch):
+    """A copy of os.environ for the test, so get_judge() can set variables in it."""
+    monkeypatch.setattr(os, "environ", {k: v for k, v in os.environ.items() if k != TIMEOUT})
+    return os.environ
+
+
+def test_ollama_judge_raises_deepeval_timeout(environ):
+    # __wrapped__ skips get_judge's cache, so each test builds its own judge.
+    judge = get_judge.__wrapped__("ollama")
+
+    assert isinstance(judge, OllamaModel)
+    assert judge.name == MODELS["ollama"]
+    assert environ[TIMEOUT] == "1800"
+
+
+def test_ollama_judge_keeps_a_timeout_set_in_env(environ):
+    environ[TIMEOUT] = "600"
+    get_judge.__wrapped__("ollama")
+
+    assert environ[TIMEOUT] == "600"
 
 
 @pytest.mark.parametrize("path", sorted(DATASETS.glob("*.json")), ids=lambda p: p.name)

@@ -11,12 +11,13 @@ runner, which fails the run when a metric scores below its threshold:
     deepeval test run evals/test_rag_agent.py
 """
 
+import os
 from functools import cache
 from pathlib import Path
 
 import pytest
 from deepeval.dataset import EvaluationDataset, Golden
-from deepeval.models import AnthropicModel, OpenAIModel
+from deepeval.models import AnthropicModel, OllamaModel, OpenAIModel
 from deepeval.test_case import ToolCall, Turn
 from deepeval.tracing import observe, update_current_trace
 
@@ -59,12 +60,17 @@ def get_judge(provider: str = JUDGE_PROVIDER):
         # Judging is short classification and extraction work, so low effort
         # keeps Claude's thinking (and its tokens) small.
         return AnthropicModel(model=model, generation_kwargs={"output_config": {"effort": "low"}})
+    if provider == "ollama":
+        # A local model on a CPU can take minutes per metric, longer than
+        # DeepEval's default 180 s budget. A value already set in .env wins.
+        os.environ.setdefault("DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE", "1800")
+        return OllamaModel(model=model)
     return OpenAIModel(model=model)
 
 
-# Claude-judged evals score their metrics one at a time; GPT-4o-judged ones
-# score them concurrently (DeepEval's default). Passed to assert_test().
-RUN_ASYNC = JUDGE_PROVIDER != "anthropic"
+# GPT-4o-judged evals score their metrics concurrently (DeepEval's default);
+# Claude- and Ollama-judged ones one at a time. Passed to assert_test().
+RUN_ASYNC = JUDGE_PROVIDER == "openai"
 
 
 def traced(agent_fn, name: str):

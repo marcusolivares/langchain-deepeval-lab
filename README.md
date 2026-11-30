@@ -14,6 +14,7 @@ checks on synthetic test data.
 The model vendor is a setting. Claude runs everything by default.
 `LLM_PROVIDER=openai` switches the bots to GPT-4o, and `JUDGE_PROVIDER` lets
 a different vendor grade the evals so that no model judges its own answers.
+`JUDGE_PROVIDER=ollama` grades them for free with a local model.
 
 ---
 
@@ -197,7 +198,7 @@ To view traces and scores in a dashboard, run `deepeval login` or set
 | Variable | Purpose |
 |---|---|
 | `LLM_PROVIDER` | Vendor that runs the bots: `anthropic` (default) or `openai` |
-| `JUDGE_PROVIDER` | Vendor that judges the evals. Defaults to `LLM_PROVIDER` |
+| `JUDGE_PROVIDER` | Vendor that judges the evals: `anthropic`, `openai` or `ollama` (free, local `qwen2.5:7b`; needs [Ollama](https://ollama.com) and `ollama pull qwen2.5:7b`). Defaults to `LLM_PROVIDER` |
 | `ANTHROPIC_API_KEY` | Needed when either provider is `anthropic` |
 | `OPENAI_API_KEY` | Needed when either provider is `openai` |
 | `VOYAGE_API_KEY` | Embeddings for the RAG agent |

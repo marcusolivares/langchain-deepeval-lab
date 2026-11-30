@@ -11,6 +11,8 @@ code change:
     LLM_PROVIDER=openai      # GPT-4o
     JUDGE_PROVIDER=openai    # optional: judge evals with a different vendor
                              # (defaults to LLM_PROVIDER)
+    JUDGE_PROVIDER=ollama    # free judge: a local model served by Ollama
+                             # (judge only; the bots stay on LLM_PROVIDER)
 
 To use a specific model in code instead, pass it in explicitly,
 e.g. build_agent(get_chat_model("openai")).
@@ -26,6 +28,7 @@ load_dotenv()
 MODELS = {
     "anthropic": "claude-sonnet-5-5",
     "openai":    "gpt-4o",
+    "ollama":    "qwen2.5:7b",
 }
 
 PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")

@@ -16,7 +16,7 @@ git config core.hooksPath .githooks   # once per clone: enables the commit-msg h
 Copy `.env.example` to `.env` (gitignored) and fill it in:
 ```
 LLM_PROVIDER=anthropic              # anthropic (default) or openai: who runs the agents/chatbot
-JUDGE_PROVIDER=openai               # optional: who judges the evals (defaults to LLM_PROVIDER)
+JUDGE_PROVIDER=openai               # optional: who judges the evals: anthropic, openai or ollama (free, local); defaults to LLM_PROVIDER
 ANTHROPIC_API_KEY=sk-ant-...        # needed when a provider is anthropic
 OPENAI_API_KEY=sk-...               # needed when a provider is openai
 VOYAGE_API_KEY=...                  # RAG agent embeddings (Voyage AI)
@@ -103,7 +103,7 @@ Switch vendor per run without editing `.env`: `LLM_PROVIDER=openai python -m age
 **Dependency injection**: nothing outside `config.py` names a vendor or model. Each bot exposes a factory that takes the model as an optional argument and falls back to the default from `config.py`:
 - `build_agent(llm=None)` in `agents/plain.py` (which also takes `extra_tools`), `agents/instrumented.py`, `agents/rag.py`
 - `build_model(llm=None)` in `chatbot.py` (binds the shop tools)
-- `get_judge(provider=JUDGE_PROVIDER)` in `evals/common.py` (`AnthropicModel` or `OpenAIModel`), `cache`d so every eval shares one judge
+- `get_judge(provider=JUDGE_PROVIDER)` in `evals/common.py` (`AnthropicModel`, `OpenAIModel` or `OllamaModel`), `cache`d so every eval shares one judge
 
 Each module builds a default instance on first use, so the entry points (`support_agent`, `rag_support_agent`, `chat`) keep a simple signature and importing a module builds nothing: `default_agent()` in `agents/plain.py`, `agents/instrumented.py` and `agents/rag.py`, and `default_model()` in `agents/chatbot.py`, all `functools.cache`d. `chat()` also takes `model=`, so a test can pass a fake. Two defaults call out when built: `instrumented.default_agent()` starts the MCP server via `load_mcp_tools()`, in a worker thread so it never touches DeepEval's event loop (`with_sync_call()` gives each MCP tool a sync implementation, since `langchain-mcp-adapters` builds them async-only and the agent runs with the sync `invoke()`), and `policy_search.get_vector_store()`, also `cache`d, embeds the documents on the first search. Replies are read with `message.text`, not `.content`, because Claude can return a list of content blocks.
 
@@ -116,7 +116,9 @@ The eval side adds the rest with `traced()` from `evals/common.py`: it wraps the
 
 **Why the golden is copied into the trace**: DeepEval metrics read `expected_tools`, `expected_output` and `retrieval_context` from the trace object, not directly from the golden.
 
-**Judge vendor**: the judge defaults to the agent's vendor. Set `JUDGE_PROVIDER` to the other vendor to avoid a model grading its own answers. `RUN_ASYNC`, passed to `assert_test()` on plain and conversational test cases, scores metrics one at a time with a Claude judge and concurrently with GPT-4o.
+**Judge vendor**: the judge defaults to the agent's vendor. Set `JUDGE_PROVIDER` to the other vendor to avoid a model grading its own answers. `RUN_ASYNC`, passed to `assert_test()` on plain and conversational test cases, scores metrics one at a time with a Claude or Ollama judge and concurrently with GPT-4o.
+
+**Free local judge**: `JUDGE_PROVIDER=ollama` judges with `MODELS["ollama"]` (`qwen2.5:7b`) served by Ollama, while the bots stay on `LLM_PROVIDER`. It needs Ollama running and the model pulled (`ollama pull qwen2.5:7b`). DeepEval passes each metric's JSON schema to Ollama, so a 7B model still returns valid JSON. On a CPU a metric can take minutes, so `get_judge()` raises DeepEval's per-metric timeout to 1800 s (`DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE`) unless `.env` sets it. Its scores are not comparable with a Claude or GPT-4o judge's: use it to check that the evals run, not for published results.
 
 **Every metric gets the judge explicitly** (`model=judge`). Metrics left without a model fall back to DeepEval's default OpenAI model, which breaks a Claude-only setup.
 
