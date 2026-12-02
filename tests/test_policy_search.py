@@ -5,8 +5,8 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.messages import ToolMessage
 from langchain_core.vectorstores import InMemoryVectorStore
 
-from agents.tools import policy_search
-from agents.tools.policy_search import POLICY_DOCS, retrieved_chunks, search_policies
+from shopease.tools import policy_search
+from shopease.tools.policy_search import POLICY_DOCS, retrieved_chunks, search_policies
 
 
 @pytest.fixture

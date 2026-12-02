@@ -1,6 +1,6 @@
 """
 Generate the goldens test_agent_synthesized.py scores, from the shop's
-policies in agents/data/policies.json, and save them to
+policies in src/shopease/data/policies.json, and save them to
 evals/datasets/synthesized_goldens.json.
 
 Run it once, review the saved goldens, and commit them. Rerun it only to refresh
@@ -16,7 +16,7 @@ embeds nothing and only the judge's API key is needed.
 from deepeval.dataset import EvaluationDataset
 from deepeval.synthesizer.synthesizer import Synthesizer
 
-from agents.data import POLICIES
+from shopease.data import POLICIES
 from evals.common import SYNTHESIZED_GOLDENS, get_judge
 
 

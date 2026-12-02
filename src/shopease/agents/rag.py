@@ -6,7 +6,7 @@ in-memory policy knowledge base instead of calling fixed lookup functions.
 
 Architecture:
   - Retriever: search_policies (tools/policy_search.py), semantic search over
-    the policies in agents/data/policies.json embedded with Voyage AI, returns
+    the policies in data/policies.json embedded with Voyage AI, returns
     the top-3 chunks
   - LLM: from config.py, Claude by default (same as plain.py, just with retrieval instead of lookup tools)
   - Instrumentation: DeepEval CallbackHandler + @observe, same 4-line pattern
@@ -23,8 +23,8 @@ from functools import cache
 
 from langchain.agents import create_agent
 
-from config import get_chat_model
-from agents.tools.policy_search import retrieved_chunks, search_policies
+from shopease.config import get_chat_model
+from shopease.tools.policy_search import retrieved_chunks, search_policies
 
 from deepeval.integrations.langchain import CallbackHandler
 from deepeval.tracing.context import update_current_trace

@@ -21,9 +21,9 @@ from deepeval.models import AnthropicModel, OllamaModel, OpenAIModel
 from deepeval.test_case import ToolCall, Turn
 from deepeval.tracing import observe, update_current_trace
 
-from agents.instrumented import support_agent
-from agents.rag import rag_support_agent
-from config import JUDGE_PROVIDER, MODELS
+from shopease.agents.instrumented import support_agent
+from shopease.agents.rag import rag_support_agent
+from shopease.config import JUDGE_PROVIDER, MODELS
 
 # The goldens the evals score, one JSON file per eval.
 DATASETS = Path(__file__).resolve().parent / "datasets"

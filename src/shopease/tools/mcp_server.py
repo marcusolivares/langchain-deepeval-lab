@@ -3,14 +3,13 @@ mcp_server.py
 =============
 MCP server exposing one tool used by agents/instrumented.py.
 
-It imports agents.data, so it runs as a module from the project root
-(agents/instrumented.py starts it that way). Run standalone to verify:
-    python -m agents.tools.mcp_server
+agents/instrumented.py starts it as a module over stdio. Run standalone to verify:
+    python -m shopease.tools.mcp_server
 """
 
 from mcp.server.fastmcp import FastMCP
 
-from agents.data import POLICIES
+from shopease.data import POLICIES
 
 mcp = FastMCP("ShopEasy Shipping")
 

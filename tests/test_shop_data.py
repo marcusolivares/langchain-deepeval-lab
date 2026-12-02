@@ -2,10 +2,10 @@
 
 import pytest
 
-from agents.data import ORDERS, POLICIES
-from agents.tools.mcp_server import get_shipping_options
-from agents.tools.policy_search import POLICY_DOCS
-from agents.tools.shop import get_refund_policy
+from shopease.data import ORDERS, POLICIES
+from shopease.tools.mcp_server import get_shipping_options
+from shopease.tools.policy_search import POLICY_DOCS
+from shopease.tools.shop import get_refund_policy
 
 
 def test_every_order_category_has_a_refund_policy():

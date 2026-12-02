@@ -9,7 +9,7 @@ from deepeval.metrics import (
     StepEfficiencyMetric,
 )
 
-from agents.plain import PERSONA, REPLY_STYLE
+from shopease.agents.plain import PERSONA, REPLY_STYLE
 from evals.common import get_judge, load_goldens, run_support_agent
 
 pytestmark = pytest.mark.agent

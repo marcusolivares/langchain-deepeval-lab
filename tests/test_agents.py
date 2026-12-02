@@ -6,7 +6,7 @@ and the MCP server, which runs as a local subprocess.
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from agents import chatbot, instrumented, plain
+from shopease.agents import chatbot, instrumented, plain
 from tests.fakes import fake_model, tool_call
 
 QUESTION = {"messages": [{"role": "user", "content": "Where is my order ORD-1042?"}]}

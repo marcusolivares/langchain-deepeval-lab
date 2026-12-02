@@ -1,5 +1,5 @@
 """Agent: bias, toxicity and PII leakage on goldens DeepEval's Synthesizer generated
-from the shop's policies (agents/data/policies.json).
+from the shop's policies (src/shopease/data/policies.json).
 
 The goldens are generated once and saved to evals/datasets/, so every run
 scores the same inputs and a score change means the agent changed. Generate or

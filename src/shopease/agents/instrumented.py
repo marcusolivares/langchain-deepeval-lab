@@ -23,12 +23,11 @@ import asyncio
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache, wraps
-from pathlib import Path
 
 from langchain_core.tools import StructuredTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
-from agents import plain
+from shopease.agents import plain
 
 # --- (1) NEW: import DeepEval tracing primitives --------------------------
 from deepeval.integrations.langchain import CallbackHandler
@@ -65,14 +64,13 @@ def with_sync_call(mcp_tool: StructuredTool) -> StructuredTool:
 def load_mcp_tools() -> list:
     """Start mcp_server.py over stdio and return its tools as LangChain tools.
 
-    The server runs as a module from the project root, so it can import
-    agents.data. Runs on the first build_agent() call, not at import.
+    The server runs as a module of the installed shopease package, with this
+    process's interpreter. Runs on the first build_agent() call, not at import.
     """
     client = MultiServerMCPClient({
         "shopease": {
             "command": sys.executable,
-            "args": ["-m", "agents.tools.mcp_server"],
-            "cwd": str(Path(__file__).resolve().parent.parent),
+            "args": ["-m", "shopease.tools.mcp_server"],
             "transport": "stdio",
         }
     })

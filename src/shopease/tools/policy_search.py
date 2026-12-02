@@ -4,7 +4,7 @@ policy_search.py
 The RAG agent's retriever: a small policy knowledge base, the in-memory vector
 store built from it, and the search_policies tool that queries it.
 
-  - Knowledge base: every policy in agents/data/policies.json, one chunk each
+  - Knowledge base: every policy in data/policies.json, one chunk each
   - Embeddings: Voyage AI (voyage-4-lite)
   - Vector store: langchain_core InMemoryVectorStore (no external DB needed)
   - Tool: search_policies(query), semantic search returning the top-3 chunks
@@ -21,11 +21,11 @@ from langchain_core.tools import tool
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_voyageai import VoyageAIEmbeddings
 
-from agents.data import POLICIES
+from shopease.data import POLICIES
 
 
 # ---------------------------------------------------------------------------
-# Knowledge base — every policy text in agents/data/policies.json, one chunk each.
+# Knowledge base — every policy text in data/policies.json, one chunk each.
 # ---------------------------------------------------------------------------
 POLICY_DOCS = [text for topic in POLICIES.values() for text in topic.values()]
 

@@ -17,8 +17,8 @@ from functools import cache
 
 from langchain.agents import create_agent
 
-from config import get_chat_model
-from agents.tools.shop import SHOP_TOOLS
+from shopease.config import get_chat_model
+from shopease.tools.shop import SHOP_TOOLS
 
 # The system prompt, one instruction per sentence.
 PERSONA = "You are a friendly customer-support agent."

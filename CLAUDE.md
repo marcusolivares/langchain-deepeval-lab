@@ -4,14 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Setup
 
-Use Python 3.13. Python 3.15 does not work: `langchain-voyageai==0.4.1` requires Python <3.15, so pip reports no matching version.
+The project is the `shopease` package in `src/shopease/`, described in `pyproject.toml`, with every dependency pinned in `uv.lock`. It needs Python 3.13 or 3.14 (`requires-python`): `langchain-voyageai` does not support 3.15.
 
 ```bash
-py -3.13 -m venv .venv                # Windows; elsewhere: python3.13 -m venv .venv
+uv sync                               # creates .venv, installs the locked dependencies, pytest and shopease (editable)
 .venv\Scripts\Activate.ps1            # PowerShell; bash: source .venv/bin/activate (Windows: .venv/Scripts/activate)
-pip install -r requirements.txt
 git config core.hooksPath .githooks   # once per clone: enables the commit-msg hook
 ```
+
+Without uv, `pip install -e . --group dev` (pip 25.1 or later) in a Python 3.13 or 3.14 venv installs the same packages, but resolves versions afresh instead of reading `uv.lock`.
+
+Dependencies: `uv add <package>` (or `uv add --dev`) updates `pyproject.toml` and `uv.lock` together; commit both. `uv lock --upgrade-package <name>` upgrades one package. DeepEval stays on 4.3 (`~=4.3.3`) because its API changes between minor versions.
 
 Copy `.env.example` to `.env` (gitignored) and fill it in:
 ```
@@ -31,17 +34,17 @@ CONFIDENT_API_KEY=confident_us_...  # optional: stream traces to Confident AI da
 
 ## Running
 
-Run everything from the project root. Run the bots as modules (`python -m agents.<name>`) so the root-level `config` and the `agents` package can be imported; running a file by path (`python agents/plain.py`) fails with `ModuleNotFoundError`.
+`uv sync` installs `shopease` in editable mode, so the bots run from any directory as modules (`python -m shopease.agents.<name>`), and `config.py` still finds the project's `.env`: in a script or `-m` run, `load_dotenv()` searches upward from `config.py`, not from the working directory (in a REPL or `python -c` it searches from the working directory). The evals and tests are not part of the package: run them, and `python -m evals.synthesize_goldens`, from the project root.
 
 ```bash
 # Sanity-check the bots on their own
-python -m agents.plain
-python -m agents.instrumented
-python -m agents.rag
-python -m agents.chatbot                        # interactive, type 'quit' to exit
+python -m shopease.agents.plain
+python -m shopease.agents.instrumented
+python -m shopease.agents.rag
+python -m shopease.agents.chatbot               # interactive, type 'quit' to exit
 ```
 
-The offline tests in `tests/` swap every chat model and embedding for a fake, so they are free, take a few seconds and need no API keys. Plain `pytest` runs them (`testpaths = tests`). `tests/conftest.py` sets fake API keys before `load_dotenv()` runs, so a test that reaches a real API by mistake fails with an auth error instead of spending money.
+The offline tests in `tests/` swap every chat model and embedding for a fake, so they are free, take a few seconds and need no API keys. Plain `pytest` runs them (`testpaths` in `[tool.pytest.ini_options]` in `pyproject.toml`). `tests/conftest.py` sets fake API keys before `load_dotenv()` runs, so a test that reaches a real API by mistake fails with an auth error instead of spending money.
 
 ```bash
 pytest                                          # offline tests, free
@@ -71,32 +74,35 @@ python -m evals.synthesize_goldens              # regenerate the goldens test_ag
 
 `pytest evals/` is refused by `evals/conftest.py` before any test runs: the traced tests call `assert_test(golden=...)`, which only works under `deepeval test run`. `pytest --collect-only evals/` is allowed and makes no API calls.
 
-Switch vendor per run without editing `.env`: `LLM_PROVIDER=openai python -m agents.plain` (bash) or `$env:LLM_PROVIDER="openai"; python -m agents.plain` (PowerShell).
+Switch vendor per run without editing `.env`: `LLM_PROVIDER=openai python -m shopease.agents.plain` (bash) or `$env:LLM_PROVIDER="openai"; python -m shopease.agents.plain` (PowerShell).
 
 ## Project structure
 
 | File | Purpose |
 |---|---|
-| `config.py` | The one place the LLM vendor is chosen. Reads `LLM_PROVIDER` / `JUDGE_PROVIDER`, holds the model IDs in `MODELS`, and builds chat models with `get_chat_model()` (`init_chat_model` under the hood). Stays at the root because both `agents/` and `evals/` import it. |
-| `agents/` | The bots under evaluation. The evals import them as `agents.<module>`. |
-| `agents/plain.py` | Baseline LangChain agent: the shop tools and `SYSTEM_PROMPT`, built from one constant per instruction (`PERSONA`, `TOOL_USE`, `REPLY_STYLE`). No eval code. `build_agent(llm=None, extra_tools=())` is also how `agents/instrumented.py` builds its agent. |
-| `agents/instrumented.py` | `plain.build_agent()` plus the tools loaded from `tools/mcp_server.py`, with DeepEval instrumentation. The agent evals import `support_agent` from here. |
-| `agents/rag.py` | Agent with one tool, `search_policies`. Retrieved chunks are forwarded to the trace as `retrieval_context`. |
-| `agents/chatbot.py` | Multi-turn chatbot that runs its own tool-call loop over a model with `bind_tools()`, returning `(reply, history, tools_called)` per turn. A turn makes at most `MAX_MODEL_CALLS` model calls, then replies `GIVE_UP_REPLY`; `run_tool()` answers an unknown tool name or invalid arguments with an error `ToolMessage` the model can correct. |
-| `agents/data/` | The only copy of the ShopEasy demo data: `orders.json` and `policies.json` load as `ORDERS` and `POLICIES` (by topic, then name: `POLICIES["shipping"]["express"]`). `get_refund_policy` reads `POLICIES["returns"]`, `get_shipping_options` `POLICIES["shipping"]`, the RAG knowledge base gets one chunk per policy, and `evals/synthesize_goldens.py` one context per topic. Change a fact here, never in a tool. |
-| `agents/tools/` | Every tool the bots call. New tools go here, not in the agent modules. |
-| `agents/tools/shop.py` | The two `@tool` functions `get_order_status` and `get_refund_policy`, listed in `SHOP_TOOLS`, which the agents and the chatbot are built with. |
-| `agents/tools/policy_search.py` | The RAG retriever: one chunk per policy in an `InMemoryVectorStore` with Voyage AI embeddings, the `search_policies` tool, and `retrieved_chunks()`, which pulls the chunks out of a run's `ToolMessage` artifacts. |
-| `agents/tools/mcp_server.py` | MCP server exposing `get_shipping_options`, started over stdio by `agents/instrumented.py` as a module from the project root, so it can import `agents.data`. |
-| `pytest.ini` | Points plain `pytest` at `tests/` and registers the `smoke`, `agent`, `rag` and `chatbot` markers (`--strict-markers`, so a typo fails). |
+| `pyproject.toml` | The `shopease` package: its dependencies (`pytest` in the `dev` group), `requires-python`, the `uv_build` backend, and the pytest config: plain `pytest` runs `tests/`, and the `smoke`, `agent`, `rag` and `chatbot` markers are registered (`--strict-markers`, so a typo fails). |
+| `uv.lock` | Every dependency, direct and transitive, pinned for every platform. `uv sync` installs from it; `uv add` and `uv lock` update it. |
+| `src/shopease/config.py` | The one place the LLM vendor is chosen. Reads `LLM_PROVIDER` / `JUDGE_PROVIDER`, holds the model IDs in `MODELS`, and builds chat models with `get_chat_model()` (`init_chat_model` under the hood). Both the bots and `evals/` import it as `shopease.config`. |
+| `src/shopease/agents/` | The bots under evaluation. The evals import them as `shopease.agents.<module>`. |
+| `src/shopease/agents/plain.py` | Baseline LangChain agent: the shop tools and `SYSTEM_PROMPT`, built from one constant per instruction (`PERSONA`, `TOOL_USE`, `REPLY_STYLE`). No eval code. `build_agent(llm=None, extra_tools=())` is also how `agents/instrumented.py` builds its agent. |
+| `src/shopease/agents/instrumented.py` | `plain.build_agent()` plus the tools loaded from `tools/mcp_server.py`, with DeepEval instrumentation. The agent evals import `support_agent` from here. |
+| `src/shopease/agents/rag.py` | Agent with one tool, `search_policies`. Retrieved chunks are forwarded to the trace as `retrieval_context`. |
+| `src/shopease/agents/chatbot.py` | Multi-turn chatbot that runs its own tool-call loop over a model with `bind_tools()`, returning `(reply, history, tools_called)` per turn. A turn makes at most `MAX_MODEL_CALLS` model calls, then replies `GIVE_UP_REPLY`; `run_tool()` answers an unknown tool name or invalid arguments with an error `ToolMessage` the model can correct. |
+| `src/shopease/data/` | The only copy of the ShopEasy demo data: `orders.json` and `policies.json` load as `ORDERS` and `POLICIES` (by topic, then name: `POLICIES["shipping"]["express"]`). `get_refund_policy` reads `POLICIES["returns"]`, `get_shipping_options` `POLICIES["shipping"]`, the RAG knowledge base gets one chunk per policy, and `evals/synthesize_goldens.py` one context per topic. Change a fact here, never in a tool. |
+| `src/shopease/tools/` | Every tool the bots call. New tools go here, not in the agent modules. |
+| `src/shopease/tools/shop.py` | The two `@tool` functions `get_order_status` and `get_refund_policy`, listed in `SHOP_TOOLS`, which the agents and the chatbot are built with. |
+| `src/shopease/tools/policy_search.py` | The RAG retriever: one chunk per policy in an `InMemoryVectorStore` with Voyage AI embeddings, the `search_policies` tool, and `retrieved_chunks()`, which pulls the chunks out of a run's `ToolMessage` artifacts. |
+| `src/shopease/tools/mcp_server.py` | MCP server exposing `get_shipping_options`, started over stdio by `agents/instrumented.py` as `python -m shopease.tools.mcp_server` with the same interpreter. |
 | `tests/conftest.py` | Sets fake API keys, opts out of DeepEval telemetry and turns off trace upload to Confident AI (`CONFIDENT_TRACING_ENABLED=NO`), before any project module loads `.env`. |
 | `tests/fakes.py` | `FakeToolCallingModel` (a `GenericFakeChatModel` with a no-op `bind_tools()`), `fake_model(*replies)` and `tool_call(name, **args)` for scripting a model's replies. |
 | `tests/test_*.py` | Offline tests of the tools, the shop data (the tools and the RAG chunks agree), the retriever, the agent loops (fake model, real tools and MCP server), `traced()`, `run_conversation()`, `load_goldens()` and every saved dataset. |
 | `evals/common.py` | Shared eval helpers: `get_judge()`, `RUN_ASYNC`, `load_goldens()`, `traced()` and the traced runners built with it (`run_support_agent`, `run_rag_support_agent`), `SYNTHESIZED_GOLDENS`, and the chatbot conversation driver `run_conversation()`. |
 | `evals/conftest.py` | Refuses plain `pytest` runs, and provides the session-scoped `support_conversation` fixture so the two chatbot evals share one paid conversation. |
 | `evals/datasets/*.json` | The goldens, one file per eval, loaded with `load_goldens(name)` as pytest params named after their input. A golden whose `additional_metadata` has an `xfail` reason is marked as a non-strict expected failure. `synthesized_goldens.json` is generated, the others are written by hand. |
-| `evals/synthesize_goldens.py` | Generates goldens from `agents/data/policies.json` with DeepEval's Synthesizer and saves them to `evals/datasets/synthesized_goldens.json`. |
+| `evals/synthesize_goldens.py` | Generates goldens from `src/shopease/data/policies.json` with DeepEval's Synthesizer and saves them to `evals/datasets/synthesized_goldens.json`. |
 | `evals/test_*.py` | The evals listed under Running. |
+
+Elsewhere in this file, `config.py`, `agents/`, `tools/` and `data/` are short for those paths under `src/shopease/`.
 
 ## Architecture
 
@@ -159,7 +165,7 @@ The eval side adds the rest with `traced()` from `evals/common.py`: it wraps the
 - **`test_agent_untraced.py` scores low on purpose**: it passes a plain `LLMTestCase` with no trace, so the judge cannot see the tool call and assumes the answer is made up. `test_agent_tracing.py` runs the same check on a trace and passes. Kept as a baseline that shows why trace-level evals matter, and marked `xfail` so it does not fail the run.
 - **Known agent bug, marked `xfail`**: in `test_agent_quality.py`, the ORD-2099 return question (`xfail` in `evals/datasets/agent_quality.json`) fails because `get_order_status` does not return the order's category, so the agent cannot look up the refund policy. The `xfail` is non-strict: once the tool is fixed the case reports `XPASS`; remove the mark then. `tests/test_shop_tools.py` checks the same gap for free with a strict `xfail`, which fails the run once the tool is fixed.
 - **`PromptAlignmentMetric` cannot see tool calls**: it judges the input and the reply only, so it scores a tool-use instruction as ignored (0.0) even when the agent used the tools. `test_agent_quality.py` passes it only `PERSONA` and `REPLY_STYLE` from `agents/plain.py`; tool use is scored on the trace by `ToolCorrectnessMetric` and `StepEfficiencyMetric`.
-- **Voyage free tier is 3 requests/minute**: `agents/tools/policy_search.py` embeds the policy chunks on the first search (one request) and each search embeds its query, so repeated RAG runs within a minute hit `RateLimitError` until a payment method is added.
+- **Voyage free tier is 3 requests/minute**: `tools/policy_search.py` embeds the policy chunks on the first search (one request) and each search embeds its query, so repeated RAG runs within a minute hit `RateLimitError` until a payment method is added.
 - **Windows console encoding**: when stdout is piped, Python on Windows encodes with cp1252 and crashes on emoji in model replies. Set `PYTHONIOENCODING=utf-8`.
 - **`create_react_agent` deprecation**: migrated to `from langchain.agents import create_agent` with `system_prompt=` replacing `prompt=`. Requires the `langchain` base package.
 - **Old `_make_hashable` patch**: DeepEval 4.0.4 crashed `ToolCorrectnessMetric` on unhashable `ToolMessage` objects and was patched by hand in the venv. DeepEval 4.3.1 runs `test_agent_tracing.py` without the patch.

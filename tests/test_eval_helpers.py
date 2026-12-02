@@ -9,9 +9,9 @@ from deepeval.models import OllamaModel
 from deepeval.test_case import ToolCall
 from deepeval.tracing.context import current_trace_context
 
-from config import MODELS
 from evals import common
 from evals.common import DATASETS, get_judge, load_goldens, run_conversation, traced
+from shopease.config import MODELS
 
 TIMEOUT = "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE"
 
@@ -116,7 +116,7 @@ def test_run_conversation_builds_turns_and_threads_history():
     histories_seen = []
 
     def chat(message, history):
-        # Stands in for agents.chatbot.chat: calls a tool only for order questions.
+        # Stands in for shopease.agents.chatbot.chat: calls a tool only for order questions.
         histories_seen.append(history)
         tools = (
             [{"name": "get_order_status", "args": {"order_id": "ORD-1042"}, "result": "Shipped"}]

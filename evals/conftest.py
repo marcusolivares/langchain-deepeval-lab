@@ -8,7 +8,7 @@ scores them.
 import pytest
 from deepeval.utils import get_is_running_deepeval
 
-from agents.chatbot import chat
+from shopease.agents.chatbot import chat
 from evals.common import SUPPORT_CONVERSATION, run_conversation
 
 

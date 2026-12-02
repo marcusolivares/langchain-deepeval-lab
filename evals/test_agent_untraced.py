@@ -7,7 +7,7 @@ from deepeval import assert_test
 from deepeval.metrics import TaskCompletionMetric
 from deepeval.test_case import LLMTestCase
 
-from agents.instrumented import support_agent
+from shopease.agents.instrumented import support_agent
 from evals.common import RUN_ASYNC, get_judge
 
 pytestmark = pytest.mark.agent

@@ -34,7 +34,7 @@ Usage:
     reply, history, tools = chat("What about the refund policy?", history)
 
 How to run standalone:
-    python -m agents.chatbot
+    python -m shopease.agents.chatbot
 """
 
 from functools import cache
@@ -48,8 +48,8 @@ from langchain_core.messages import (
 )
 from pydantic import ValidationError
 
-from config import get_chat_model
-from agents.tools.shop import SHOP_TOOLS
+from shopease.config import get_chat_model
+from shopease.tools.shop import SHOP_TOOLS
 
 TOOLS_BY_NAME = {t.name: t for t in SHOP_TOOLS}
 

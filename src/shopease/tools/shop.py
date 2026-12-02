@@ -6,13 +6,13 @@ The ShopEasy demo data and the two tools every support bot shares:
   - get_refund_policy(category) -> refund rules
 
 Kept in one place so the agents and the chatbot answer from the same data.
-The data itself lives in agents/data: the orders in orders.json, the refund
+The data itself lives in data/: the orders in orders.json, the refund
 rules under "returns" in policies.json.
 """
 
 from langchain_core.tools import tool
 
-from agents.data import ORDERS, POLICIES
+from shopease.data import ORDERS, POLICIES
 
 
 # ---------------------------------------------------------------------------

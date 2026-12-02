@@ -35,8 +35,8 @@ a different vendor grade the evals so that no model judges its own answers.
 - **Synthetic goldens.** DeepEval's Synthesizer generates test inputs from
   the shop's policies, and the agent's answers are checked for bias, toxicity and
   PII leakage.
-- **MCP.** `agents/instrumented.py` starts `agents/tools/mcp_server.py` over stdio and
-  merges its tool with the local ones.
+- **MCP.** `shopease/agents/instrumented.py` starts `shopease/tools/mcp_server.py`
+  over stdio and merges its tool with the local ones.
 
 ---
 
@@ -82,9 +82,9 @@ def test_task_completion_and_tool_use(golden):
     assert_test(golden=golden, metrics=[task_completion, tool_correctness])
 ```
 
-`agents/plain.py` is the same agent without any DeepEval code.
-`agents/instrumented.py` builds it with `plain.build_agent()`, so the rest of
-that file is the MCP tool and the four additions above.
+`shopease/agents/plain.py` is the same agent without any DeepEval code.
+`shopease/agents/instrumented.py` builds it with `plain.build_agent()`, so the
+rest of that file is the MCP tool and the four additions above.
 
 ---
 
@@ -99,7 +99,7 @@ that file is the MCP tool and the four additions above.
 | `test_rag_agent` | RAG agent | ContextualPrecision, ContextualRecall, AnswerRelevancy, Faithfulness | Retrieval and generation scored separately |
 | `test_chatbot` | Chatbot | TurnRelevancy, KnowledgeRetention, ConversationCompleteness | A four-turn conversation that tests memory |
 | `test_chatbot_geval` | Chatbot | ConversationalGEval | Custom criteria over the whole conversation, including the tools called on each turn |
-| `test_agent_synthesized` | Agent | Bias, Toxicity, PIILeakage | Safety checks on goldens generated from `agents/data/policies.json` by DeepEval's Synthesizer and saved to the repo, so every run scores the same inputs |
+| `test_agent_synthesized` | Agent | Bias, Toxicity, PIILeakage | Safety checks on goldens generated from `src/shopease/data/policies.json` by DeepEval's Synthesizer and saved to the repo, so every run scores the same inputs |
 
 Every metric receives the judge model explicitly, so a Claude-only setup
 never falls back to DeepEval's default OpenAI judge.
@@ -168,33 +168,38 @@ What the results show:
 
 ## Quick start
 
-Requires Python 3.13. Python 3.15 fails to install `langchain-voyageai==0.4.1`.
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.13 or 3.14 (uv
+downloads one if needed). `langchain-voyageai` does not support Python 3.15
+yet.
 
 ```bash
-python3.13 -m venv .venv              # Windows: py -3.13 -m venv .venv
-source .venv/bin/activate             # PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-cp .env.example .env                  # then fill in your keys
+uv sync                                    # .venv with the locked dependencies and shopease (editable)
+source .venv/bin/activate                  # PowerShell: .venv\Scripts\Activate.ps1
+cp .env.example .env                       # then fill in your keys
 
-python -m agents.instrumented         # run a bot on its own
-python -m agents.chatbot              # interactive; type 'quit' to exit
+python -m shopease.agents.instrumented     # run a bot on its own
+python -m shopease.agents.chatbot          # interactive; type 'quit' to exit
 
-pytest                                # offline tests: fake models, free, no keys needed
-deepeval test run evals/              # run every eval (about $0.50)
-deepeval test run evals/ -m smoke     # one suite per bot, about half the cost
+pytest                                     # offline tests: fake models, free, no keys needed
+deepeval test run evals/                   # run every eval (about $0.50)
+deepeval test run evals/ -m smoke          # one suite per bot, about half the cost
 ```
 
-Run everything from the project root, the bots as modules
-(`python -m agents.<name>`). The evals are pytest tests run with DeepEval's
-runner: a metric below its threshold fails its test, and the run exits
+Without uv, `pip install -e . --group dev` (pip 25.1 or later) installs the
+same packages but resolves their versions afresh instead of reading
+`uv.lock`.
+
+The bots are the installed `shopease` package, so they run from any
+directory. Run the evals from the project root. They are pytest tests run
+with DeepEval's runner: a metric below its threshold fails its test, and the run exits
 non-zero, so the same command works as a regression check in CI. Select a
 bot with `-m agent`, `-m rag` or `-m chatbot`, or pass a single test file.
 
 To switch vendor for a single run:
 
 ```bash
-LLM_PROVIDER=openai python -m agents.instrumented          # bash
-$env:LLM_PROVIDER="openai"; python -m agents.instrumented  # PowerShell
+LLM_PROVIDER=openai python -m shopease.agents.instrumented          # bash
+$env:LLM_PROVIDER="openai"; python -m shopease.agents.instrumented  # PowerShell
 ```
 
 To view traces and scores in a dashboard, run `deepeval login` or set
@@ -213,30 +218,31 @@ To view traces and scores in a dashboard, run `deepeval login` or set
 | `VOYAGE_API_KEY` | Embeddings for the RAG agent |
 | `CONFIDENT_API_KEY` | Optional: streams traces to Confident AI |
 
-Model IDs live in `MODELS` in `config.py`.
+Model IDs live in `MODELS` in `src/shopease/config.py`.
 
 ---
 
 ## Project layout
 
 ```
-config.py                      vendor and model selection (shared by agents and evals)
-agents/plain.py                tool-calling agent, no eval code
-agents/instrumented.py         the plain agent plus an MCP tool, with DeepEval tracing
-agents/rag.py                  RAG agent: retrieves policies before answering
-agents/chatbot.py              multi-turn chatbot with a manual tool-call loop
-agents/data/                   the only copy of the demo data: orders.json, policies.json
-agents/tools/shop.py           the two shared @tool functions: order status, refund policy
-agents/tools/policy_search.py  RAG retriever: the policies in an in-memory vector store
-agents/tools/mcp_server.py     MCP server exposing get_shipping_options
-pytest.ini                     plain pytest runs tests/; the smoke/agent/rag/chatbot markers
-tests/fakes.py                 a scripted fake chat model for the offline tests
-tests/test_*.py                offline tests: tools, shop data, retriever, agent loops, eval helpers
-evals/common.py                judge factory, golden loader, tracing wrapper, conversation driver
-evals/conftest.py              refuses plain pytest; shares one chatbot conversation
-evals/datasets/*.json          the goldens each eval scores
-evals/synthesize_goldens.py    generates and saves the synthetic goldens
-evals/test_*.py                the eval suites above
+pyproject.toml                          the shopease package, its dependencies and the pytest config
+uv.lock                                 every dependency pinned; uv sync installs from it
+src/shopease/config.py                  vendor and model selection (shared by the bots and the evals)
+src/shopease/agents/plain.py            tool-calling agent, no eval code
+src/shopease/agents/instrumented.py     the plain agent plus an MCP tool, with DeepEval tracing
+src/shopease/agents/rag.py              RAG agent: retrieves policies before answering
+src/shopease/agents/chatbot.py          multi-turn chatbot with a manual tool-call loop
+src/shopease/data/                      the only copy of the demo data: orders.json, policies.json
+src/shopease/tools/shop.py              the two shared @tool functions: order status, refund policy
+src/shopease/tools/policy_search.py     RAG retriever: the policies in an in-memory vector store
+src/shopease/tools/mcp_server.py        MCP server exposing get_shipping_options
+tests/fakes.py                          a scripted fake chat model for the offline tests
+tests/test_*.py                         offline tests: tools, shop data, retriever, agent loops, eval helpers
+evals/common.py                         judge factory, golden loader, tracing wrapper, conversation driver
+evals/conftest.py                       refuses plain pytest; shares one chatbot conversation
+evals/datasets/*.json                   the goldens each eval scores
+evals/synthesize_goldens.py             generates and saves the synthetic goldens
+evals/test_*.py                         the eval suites above
 ```
 
 ---

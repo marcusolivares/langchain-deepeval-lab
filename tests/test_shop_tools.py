@@ -2,7 +2,7 @@
 
 import pytest
 
-from agents.tools.shop import get_order_status, get_refund_policy
+from shopease.tools.shop import get_order_status, get_refund_policy
 
 
 def test_order_status():

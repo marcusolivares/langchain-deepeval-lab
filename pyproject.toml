@@ -1,0 +1,41 @@
+[project]
+name = "shopease"
+version = "0.1.0"
+description = "Customer-support bots for a demo store, built with LangChain and evaluated with DeepEval."
+readme = "README.md"
+# langchain-voyageai does not support Python 3.15 yet.
+requires-python = ">=3.13,<3.15"
+# Lower bounds are the versions the evals were last run with; uv.lock pins the
+# full tree. DeepEval's API changes between minor versions, so it stays on 4.3.
+dependencies = [
+    "deepeval~=4.3.3",
+    "langchain>=1.4.6",
+    "langchain-core>=1.6.12",
+    "langgraph>=1.2.16",
+    "langchain-anthropic>=1.7.6",
+    "langchain-openai>=1.7.2",
+    "langchain-voyageai>=0.4.1",
+    "langchain-mcp-adapters>=0.3.2",
+    "mcp>=1.30.0",
+    "anthropic>=1.15.0",
+    "openai>=3.35.1",
+    "ollama>=0.6.3",  # client for the optional local judge (JUDGE_PROVIDER=ollama)
+    "python-dotenv>=1.2.4",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.1.1"]
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+markers = [
+    "smoke: one suite per bot, about half the cost of the full run",
+    "agent: evals of the tool-calling support agent",
+    "rag: evals of the RAG agent",
+    "chatbot: evals of the multi-turn chatbot",
+]
