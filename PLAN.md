@@ -1,15 +1,15 @@
 # Refactor plan
 
-The remaining refactor steps for this repo. Steps 1 to 5 and an MCP bug fix
-are done (see below); this file lists what is left so the work can continue on
-any machine. Delete it once the plan is finished.
+The remaining refactor steps for this repo. Steps 1 to 6 and an MCP bug fix
+are done (see below), apart from CI, which waits; this file lists what is left
+so the work can continue on any machine. Delete it once the plan is finished.
 
 ## Picking this up
 
 Setup on a new machine (from [CLAUDE.md](CLAUDE.md)):
 
 ```bash
-pip install -r requirements.txt
+uv sync                               # .venv with the locked dependencies and shopease (editable)
 git config core.hooksPath .githooks   # Conventional Commits hook
 cp .env.example .env                  # then fill in the keys
 pytest                                # offline tests: should be 33 passed, 1 xfailed
@@ -76,6 +76,9 @@ How the work is done:
 | `a9f57fd` | fix(agents): step 1, the shop data has one copy in `agents/data/` (`orders.json`, `policies.json`); conflicting values settled in the commit body |
 | `41fb41d` | feat(evals): `JUDGE_PROVIDER=ollama` judges with a local `qwen2.5:7b`; `get_judge()` raises DeepEval's per-metric timeout to 1800 s |
 | `17af104` | fix(agents): step 4, the chatbot makes at most `MAX_MODEL_CALLS` model calls per turn; `run_tool()` returns an unknown tool or invalid arguments to the model as an error `ToolMessage` |
+| `dfdc2b6` | docs: delete `evals/INTRO_WHY_AI_EVALS.md`, leftover course material |
+| `564abe4` | build!: step 6, `pyproject.toml` and `uv.lock` replace `requirements.txt` and `pytest.ini`; the bots are the `shopease` package in `src/`, installed in editable mode by `uv sync` |
+| `9758aff` | refactor(agents): every system prompt in `src/shopease/prompts.py`, as in LangChain's react-agent template |
 
 ## Remaining
 
@@ -88,37 +91,16 @@ How the work is done:
   as a finding under "What the results show".
 - **Synthesized goldens.** `evals/datasets/synthesized_goldens.json` has
   never been generated. `python -m evals.synthesize_goldens` reads
-  `agents/data/policies.json` and needs only the judge's key.
+  `src/shopease/data/policies.json` and needs only the judge's key.
 
-### Step 6: packaging, layout and CI
+### Later: CI
 
-- Replace `requirements.txt` with `pyproject.toml` plus a lock file (uv). Move
-  the pytest config into it. An editable install removes the "run as a module
-  from the project root" rule.
-- Rename the `agents` package, for example to `shopease`. The OpenAI Agents
-  SDK also installs a top-level `agents` module, so the two cannot share an
-  environment. A `src/` layout is optional.
-- GitHub Actions:
-  - `tests.yml` runs `pytest` on every PR. It needs no secrets.
-  - `evals.yml` runs `deepeval test run evals/ -m smoke` by hand
-    (`workflow_dispatch`) or nightly, with the API keys as secrets.
-- Delete `evals/INTRO_WHY_AI_EVALS.md`. It is leftover course material and
-  points to `test_agent.py`, which no longer exists.
+Step 6 left CI out: not now, maybe later. When it is picked up:
 
-Proposed layout:
-
-```
-pyproject.toml, uv.lock
-src/shopease/
-  config.py, prompts.py
-  data/          orders.json, policies.json (the only copy of the facts)
-  tools/         shop.py, policy_search.py, mcp_server.py
-  agents/        plain.py, instrumented.py, rag.py, chatbot.py
-tests/           offline, fake models, plain pytest, every PR
-evals/           paid, deepeval test run
-  conftest.py, common.py, datasets/*.json, test_*.py
-.github/workflows/  tests.yml (PR), evals.yml (manual/nightly)
-```
+- `.github/workflows/tests.yml` runs `uv sync --locked` and `pytest` on every
+  PR. It needs no secrets.
+- `.github/workflows/evals.yml` runs `deepeval test run evals/ -m smoke` by
+  hand (`workflow_dispatch`) or nightly, with the API keys as secrets.
 
 ### Later: agent and tool improvements
 
