@@ -6,7 +6,7 @@ No evaluation code anywhere. This is what a developer would write
 if they'd never heard of DeepEval.
 
 The agent has two tools (defined in tools/shop.py):
-  - get_order_status(order_id)  -> shipping info
+  - get_order_status(order_id)  -> shipping status, ETA and product category
   - get_refund_policy(category) -> refund rules
 
 It uses an LLM (Claude by default, see config.py) to decide which tool

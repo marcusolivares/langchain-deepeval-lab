@@ -2,7 +2,7 @@
 shop.py
 =======
 The ShopEasy demo data and the two tools every support bot shares:
-  - get_order_status(order_id)  -> shipping info
+  - get_order_status(order_id)  -> shipping status, ETA and product category
   - get_refund_policy(category) -> refund rules
 
 Kept in one place so the agents and the chatbot answer from the same data.
@@ -21,7 +21,7 @@ from shopease.data import ORDERS, POLICIES
 # ---------------------------------------------------------------------------
 @tool(parse_docstring=True)
 def get_order_status(order_id: str) -> str:
-    """Look up the shipping status of a customer order by its ID.
+    """Look up a customer order by its ID: its shipping status, ETA and product category.
 
     Args:
         order_id: The order ID, e.g. ORD-1042.
@@ -29,7 +29,10 @@ def get_order_status(order_id: str) -> str:
     order = ORDERS.get(order_id.upper())
     if not order:
         return f"No order found with ID {order_id}."
-    return f"Order {order_id} is {order['status']}. ETA: {order['eta']}."
+    return (
+        f"Order {order_id} is {order['status']}. ETA: {order['eta']}. "
+        f"Category: {order['category']}."
+    )
 
 
 @tool(parse_docstring=True)

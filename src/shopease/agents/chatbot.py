@@ -8,7 +8,7 @@ LLM_PROVIDER=openai). LangChain's bind_tools() translates the tools into
 each vendor's own tool-calling format, so one loop works for both.
 
 Tools available (shared with the agents via tools/shop.py):
-  - get_order_status(order_id)   → shipping status of a demo order
+  - get_order_status(order_id)   → status, ETA and category of a demo order
   - get_refund_policy(category)  → refund rules per product category
 
 Unlike plain.py, which hands the tool-call loop to LangGraph's create_agent(),

@@ -27,7 +27,7 @@ def test_agent_runs_the_tool_the_model_asks_for():
 
     [message] = tool_messages(result)
     assert message.name == "get_order_status"
-    assert message.content == "Order ORD-1042 is Shipped. ETA: 2026-05-13."
+    assert message.content == "Order ORD-1042 is Shipped. ETA: 2026-05-13. Category: electronics."
     assert result["messages"][-1].text == "Your order has shipped and arrives on 2026-05-13."
 
 
@@ -55,7 +55,7 @@ def test_chatbot_turn_returns_reply_history_and_tools_called():
         {
             "name": "get_order_status",
             "args": {"order_id": "ORD-1042"},
-            "result": "Order ORD-1042 is Shipped. ETA: 2026-05-13.",
+            "result": "Order ORD-1042 is Shipped. ETA: 2026-05-13. Category: electronics.",
         }
     ]
     assert [type(m) for m in history] == [HumanMessage, AIMessage, ToolMessage, AIMessage]

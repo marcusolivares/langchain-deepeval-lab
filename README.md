@@ -148,8 +148,12 @@ What the results show:
   do?"* the agent looked up the order, then asked for the product type
   instead of giving return steps. Prompt Alignment scored 0.00. The cause is
   a gap in the tools: `ORDERS` stores each order's category, but
-  `get_order_status` does not return it, so the agent cannot pick the right
-  refund policy.
+  `get_order_status` did not return it, so the agent could not pick the
+  right refund policy. Fixed since: the tool now returns the category, and
+  `tests/test_shop_tools.py` checks it. A rerun of `test_agent_quality` on
+  2026-12-02 (Claude judge, 56 s, $0.17) passed 3/3: the agent now looks up
+  the clothing policy itself, and this case scored Prompt Alignment 1.00,
+  Step Efficiency 0.90 and Answer Relevancy 1.00.
 - **A finding after the policies were merged into one file (2026-11-30,
   `test_rag_agent` only).** Overnight shipping is now in the RAG knowledge
   base. For *"How long does express shipping take and what does it cost?"*
