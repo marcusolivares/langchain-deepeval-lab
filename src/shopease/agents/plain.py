@@ -18,13 +18,8 @@ from functools import cache
 from langchain.agents import create_agent
 
 from shopease.config import get_chat_model
+from shopease.prompts import AGENT_PROMPT
 from shopease.tools.shop import SHOP_TOOLS
-
-# The system prompt, one instruction per sentence.
-PERSONA = "You are a friendly customer-support agent."
-TOOL_USE = "Use the available tools to answer order and refund questions."
-REPLY_STYLE = "Keep replies short and helpful."
-SYSTEM_PROMPT = " ".join([PERSONA, TOOL_USE, REPLY_STYLE])
 
 
 # ---------------------------------------------------------------------------
@@ -39,7 +34,7 @@ def build_agent(llm=None, extra_tools=()):
     return create_agent(
         model=llm or get_chat_model(),
         tools=[*SHOP_TOOLS, *extra_tools],
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=AGENT_PROMPT,
     )
 
 

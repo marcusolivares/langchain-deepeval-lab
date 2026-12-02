@@ -49,6 +49,7 @@ from langchain_core.messages import (
 from pydantic import ValidationError
 
 from shopease.config import get_chat_model
+from shopease.prompts import CHATBOT_PROMPT
 from shopease.tools.shop import SHOP_TOOLS
 
 TOOLS_BY_NAME = {t.name: t for t in SHOP_TOOLS}
@@ -56,22 +57,6 @@ TOOLS_BY_NAME = {t.name: t for t in SHOP_TOOLS}
 # A turn that needs more model calls than this is stuck calling tools.
 MAX_MODEL_CALLS = 5
 GIVE_UP_REPLY = "Sorry, I couldn't finish that request. Could you rephrase it?"
-
-# ---------------------------------------------------------------------------
-# System prompt
-# ---------------------------------------------------------------------------
-SYSTEM_PROMPT = """You are a friendly and professional customer-support chatbot \
-for ShopEasy, an online retail store.
-
-You have access to two tools:
-  - get_order_status : use whenever a customer asks about a specific order
-  - get_refund_policy: use whenever a customer asks about returns or refunds
-
-Rules:
-- Always use the tools when you have the information needed to call them.
-- Be concise and polite.
-- Never discuss topics outside of ShopEasy customer support.
-- Remember everything the customer tells you in the current conversation."""
 
 
 # ---------------------------------------------------------------------------
@@ -137,7 +122,7 @@ def chat(
     tools_called = []
 
     for _ in range(MAX_MODEL_CALLS):
-        response = model.invoke([SystemMessage(SYSTEM_PROMPT)] + history)
+        response = model.invoke([SystemMessage(CHATBOT_PROMPT)] + history)
         history = history + [response]
 
         # No tool call — final answer

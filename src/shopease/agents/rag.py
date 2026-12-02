@@ -24,6 +24,7 @@ from functools import cache
 from langchain.agents import create_agent
 
 from shopease.config import get_chat_model
+from shopease.prompts import RAG_PROMPT
 from shopease.tools.policy_search import retrieved_chunks, search_policies
 
 from deepeval.integrations.langchain import CallbackHandler
@@ -38,11 +39,7 @@ def build_agent(llm=None):
     return create_agent(
         model=llm or get_chat_model(),
         tools=[search_policies],
-        system_prompt=(
-            "You are a friendly customer-support agent. "
-            "Use the search_policies tool to look up refund, shipping, and order policies. "
-            "Answer only from the retrieved information. Keep replies concise."
-        ),
+        system_prompt=RAG_PROMPT,
     )
 
 

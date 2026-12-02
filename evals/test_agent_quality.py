@@ -9,8 +9,8 @@ from deepeval.metrics import (
     StepEfficiencyMetric,
 )
 
-from shopease.agents.plain import PERSONA, REPLY_STYLE
 from evals.common import get_judge, load_goldens, run_support_agent
+from shopease.prompts import PERSONA, REPLY_STYLE
 
 pytestmark = pytest.mark.agent
 
@@ -20,7 +20,7 @@ answer_relevancy = AnswerRelevancyMetric(threshold=0.7, model=judge)
 step_efficiency = StepEfficiencyMetric(threshold=0.5, model=judge)
 
 # The system prompt's instructions that a reply can show. The judge sees the
-# input and the reply, not the tool calls, so it scores plain.TOOL_USE as
+# input and the reply, not the tool calls, so it scores prompts.TOOL_USE as
 # ignored (0.0) even when the agent used the tools. Tool use is checked on the
 # trace instead: StepEfficiency here, ToolCorrectness in test_agent_tracing.py.
 prompt_alignment = PromptAlignmentMetric(

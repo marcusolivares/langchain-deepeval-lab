@@ -228,6 +228,7 @@ Model IDs live in `MODELS` in `src/shopease/config.py`.
 pyproject.toml                          the shopease package, its dependencies and the pytest config
 uv.lock                                 every dependency pinned; uv sync installs from it
 src/shopease/config.py                  vendor and model selection (shared by the bots and the evals)
+src/shopease/prompts.py                 every bot's system prompt
 src/shopease/agents/plain.py            tool-calling agent, no eval code
 src/shopease/agents/instrumented.py     the plain agent plus an MCP tool, with DeepEval tracing
 src/shopease/agents/rag.py              RAG agent: retrieves policies before answering
