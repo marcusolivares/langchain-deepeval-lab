@@ -12,7 +12,7 @@ Setup on a new machine (from [CLAUDE.md](CLAUDE.md)):
 uv sync                               # .venv with the locked dependencies and shopease (editable)
 git config core.hooksPath .githooks   # Conventional Commits hook
 cp .env.example .env                  # then fill in the keys
-pytest                                # offline tests: should be 33 passed, 1 xfailed
+pytest                                # offline tests: should be 34 passed
 ```
 
 `.vscode/` is gitignored, so recreate it by hand if you use VS Code:
@@ -79,6 +79,7 @@ How the work is done:
 | `dfdc2b6` | docs: delete `evals/INTRO_WHY_AI_EVALS.md`, leftover course material |
 | `564abe4` | build!: step 6, `pyproject.toml` and `uv.lock` replace `requirements.txt` and `pytest.ini`; the bots are the `shopease` package in `src/`, installed in editable mode by `uv sync` |
 | `9758aff` | refactor(agents): every system prompt in `src/shopease/prompts.py`, as in LangChain's react-agent template |
+| `ef4f569` | fix(tools): `get_order_status` returns the order's category; both `xfail` marks removed. Paid run of `test_agent_quality.py` on 2026-12-02 (Claude judge, $0.17): 3/3 passed, ORD-2099 Prompt Alignment 0.00 → 1.00 |
 
 ## Remaining
 
@@ -106,13 +107,6 @@ Step 6 left CI out: not now, maybe later. When it is picked up:
 
 Out of scope while the work focuses on the evals. Known candidates:
 
-- **Order category bug.** `get_order_status` does not return the order's
-  category, so the agent cannot look up the refund policy for "I want to
-  return order ORD-2099". The README's Results section presents this as a
-  real finding. A strict `xfail` in `tests/test_shop_tools.py` and a
-  non-strict one in `evals/datasets/agent_quality.json` record it. To fix it,
-  include the category in the tool's output and remove both marks.
-  Confirming the eval now passes needs a paid run.
 - **Shipping questions in the chatbot.** Turn 4 of `SUPPORT_CONVERSATION`
   asks "Can I upgrade to express shipping?", but the chatbot has no
   `get_shipping_options`. The turn stays as it is; giving the chatbot the
