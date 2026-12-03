@@ -23,7 +23,7 @@ from deepeval.tracing import observe, update_current_trace
 
 from shopease.agents.instrumented import support_agent
 from shopease.agents.rag import rag_support_agent
-from shopease.config import JUDGE_PROVIDER, MODELS
+from shopease.config import JUDGE_PROVIDER, MODELS, SMALL_MODELS
 
 # The goldens the evals score, one JSON file per eval.
 DATASETS = Path(__file__).resolve().parent / "datasets"
@@ -53,9 +53,13 @@ def load_goldens(name: str, skip_if_missing: str | None = None) -> list:
 
 
 @cache
-def get_judge(provider: str = JUDGE_PROVIDER):
-    """Return the DeepEval judge model for the given provider, built once and shared."""
-    model = MODELS[provider]
+def get_judge(provider: str = JUDGE_PROVIDER, small: bool = False):
+    """Return the DeepEval judge model for the given provider, built once and shared.
+
+    small=True builds the provider's SMALL_MODELS entry instead, for eval work
+    that generates text rather than grading it (the red-team attack simulator).
+    """
+    model = (SMALL_MODELS if small else MODELS)[provider]
     if provider == "anthropic":
         # Judging is short classification and extraction work, so low effort
         # keeps Claude's thinking (and its tokens) small.

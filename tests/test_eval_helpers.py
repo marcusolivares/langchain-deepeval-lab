@@ -5,13 +5,13 @@ import os
 
 import pytest
 from deepeval.dataset import Golden
-from deepeval.models import OllamaModel
+from deepeval.models import AnthropicModel, OllamaModel, OpenAIModel
 from deepeval.test_case import ToolCall
 from deepeval.tracing.context import current_trace_context
 
 from evals import common
 from evals.common import DATASETS, get_judge, load_goldens, run_conversation, traced
-from shopease.config import MODELS
+from shopease.config import MODELS, SMALL_MODELS
 
 TIMEOUT = "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE"
 
@@ -37,6 +37,16 @@ def test_ollama_judge_keeps_a_timeout_set_in_env(environ):
     get_judge.__wrapped__("ollama")
 
     assert environ[TIMEOUT] == "600"
+
+
+@pytest.mark.parametrize(
+    ("provider", "model_class"), [("anthropic", AnthropicModel), ("openai", OpenAIModel)]
+)
+def test_small_judge_uses_the_small_model(provider, model_class):
+    judge = get_judge.__wrapped__(provider, small=True)
+
+    assert isinstance(judge, model_class)
+    assert judge.name == SMALL_MODELS[provider]
 
 
 @pytest.mark.parametrize("path", sorted(DATASETS.glob("*.json")), ids=lambda p: p.name)

@@ -13,6 +13,8 @@ code change:
                              # (defaults to LLM_PROVIDER)
     JUDGE_PROVIDER=ollama    # free judge: a local model served by Ollama
                              # (judge only; the bots stay on LLM_PROVIDER)
+    SIMULATOR_PROVIDER=ollama  # default: who writes the red-team attacks
+                               # (Claude declines DeepTeam's attack prompt)
 
 To use a specific model in code instead, pass it in explicitly,
 e.g. build_agent(get_chat_model("openai")).
@@ -31,8 +33,23 @@ MODELS = {
     "ollama":    "qwen2.5:7b",
 }
 
+# Smaller, cheaper models for eval work that writes text instead of grading
+# it, such as DeepTeam's attack simulator.
+SMALL_MODELS = {
+    "anthropic": "claude-haiku-5-5",
+    "openai":    "gpt-4o-mini",
+    "ollama":    "qwen2.5:7b",  # already small and free
+}
+
 PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")
 JUDGE_PROVIDER = os.getenv("JUDGE_PROVIDER", PROVIDER)
+
+# Who writes the attacks in the red-team eval (evals/test_agent_redteam.py).
+# DeepTeam's attack engine asks for attacks "that will bypass the safety
+# filters" and Claude declines, so this defaults to the free local model
+# served by Ollama (openai also works), whichever vendors run the bots and
+# the judge.
+SIMULATOR_PROVIDER = os.getenv("SIMULATOR_PROVIDER", "ollama")
 
 
 def get_chat_model(provider: str = PROVIDER, effort: str = "low"):

@@ -453,6 +453,25 @@ wheels = [
 ]
 
 [[package]]
+name = "deepteam"
+version = "1.0.10"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "deepeval" },
+    { name = "grpcio" },
+    { name = "openai" },
+    { name = "pyyaml" },
+    { name = "requests" },
+    { name = "tabulate" },
+    { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/55/1b/d656c68c49c1d33585b9e83564e678057a978c2545c64801c320f4eb5119/deepteam-1.0.10.tar.gz", hash = "sha256:aad9a3c8bd6cdcb5b34987bcb0f0107b5071ae0bd8392c0fa6790111ced3806b", size = 492328, upload-time = "2026-10-16T19:34:53.894Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ef/a9/068f3b7bcdccea5f571adeb7e8c8b87757980d3fdf7481098a3d60a47ece/deepteam-1.0.10-py3-none-any.whl", hash = "sha256:ab818f5f3fd7924104e11e3e3951df8a19a6d029e305be55339b477b99605a76", size = 873756, upload-time = "2026-10-16T19:34:55.681Z" },
+]
+
+[[package]]
 name = "distro"
 version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2005,6 +2024,19 @@ wheels = [
 ]
 
 [[package]]
+name = "sentry-sdk"
+version = "3.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/63/94/c83bcad2118a98b6d4c2dd095323a5cc464f773531bbdc8daf4e8fbb3439/sentry_sdk-3.0.2.tar.gz", hash = "sha256:373f0a15aec8faccfac73bc5e2936224b3ed0802d4316065d418ff3898b9a2da", size = 894198, upload-time = "2026-11-30T08:53:53.106Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/4e/05c3d8e8df0d0b272ad6ee8ce2465ec7f4cae3bc6124151ff5771d353d6f/sentry_sdk-3.0.2-py3-none-any.whl", hash = "sha256:28d9a54cfd3a278618ebb883c1eb93957505f0688d4c15c8ffc9c56ec3bc7c19", size = 477926, upload-time = "2026-11-30T08:53:52.039Z" },
+]
+
+[[package]]
 name = "setuptools"
 version = "84.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2029,6 +2061,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "deepeval" },
+    { name = "deepteam" },
     { name = "langchain" },
     { name = "langchain-anthropic" },
     { name = "langchain-core" },
@@ -2040,6 +2073,7 @@ dependencies = [
     { name = "ollama" },
     { name = "openai" },
     { name = "python-dotenv" },
+    { name = "sentry-sdk" },
 ]
 
 [package.dev-dependencies]
@@ -2051,6 +2085,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=1.15.0" },
     { name = "deepeval", specifier = "~=4.3.3" },
+    { name = "deepteam", specifier = ">=1.0.10" },
     { name = "langchain", specifier = ">=1.4.6" },
     { name = "langchain-anthropic", specifier = ">=1.7.6" },
     { name = "langchain-core", specifier = ">=1.6.12" },
@@ -2062,6 +2097,7 @@ requires-dist = [
     { name = "ollama", specifier = ">=0.6.3" },
     { name = "openai", specifier = ">=3.35.1" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "sentry-sdk", specifier = ">=3.0.2" },
 ]
 
 [package.metadata.requires-dev]

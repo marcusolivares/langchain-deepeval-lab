@@ -21,6 +21,8 @@ dependencies = [
     "openai>=3.35.1",
     "ollama>=0.6.3",  # client for the optional local judge (JUDGE_PROVIDER=ollama)
     "python-dotenv>=1.2.4",
+    "deepteam>=1.0.10",  # red-teaming (evals/test_agent_redteam.py)
+    "sentry-sdk>=3.0.2",  # deepteam 1.0.10 imports it without declaring it
 ]
 
 [dependency-groups]

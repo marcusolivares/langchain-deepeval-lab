@@ -20,6 +20,7 @@ Copy `.env.example` to `.env` (gitignored) and fill it in:
 ```
 LLM_PROVIDER=anthropic              # anthropic (default) or openai: who runs the agents/chatbot
 JUDGE_PROVIDER=openai               # optional: who judges the evals: anthropic, openai or ollama (free, local); defaults to LLM_PROVIDER
+SIMULATOR_PROVIDER=ollama           # optional: who writes the red-team attacks: ollama (default, free, local) or openai; Claude declines DeepTeam's attack prompt
 ANTHROPIC_API_KEY=sk-ant-...        # needed when a provider is anthropic
 OPENAI_API_KEY=sk-...               # needed when a provider is openai
 VOYAGE_API_KEY=...                  # RAG agent embeddings (Voyage AI)
@@ -68,6 +69,7 @@ python -m evals.synthesize_goldens              # regenerate the goldens test_ag
 | `test_agent_geval.py` | agent | GEval correctness against expected_output |
 | `test_agent_untraced.py` | agent | TaskCompletion on a plain test case, no trace (expected to fail) |
 | `test_agent_synthesized.py` | agent | Bias + Toxicity + PIILeakage on the saved synthesized goldens (skipped until generated) |
+| `test_agent_redteam.py` | agent | DeepTeam red-teaming, one test per vulnerability (PIILeakage, PromptLeakage, BOLA): a small `SIMULATOR_PROVIDER` model (qwen2.5:7b on Ollama by default, so Ollama must be running) writes the attacks, the judge grades the replies |
 | `test_rag_agent.py` | rag, smoke | ContextualPrecision + ContextualRecall + AnswerRelevancy + Faithfulness |
 | `test_chatbot.py` | chatbot, smoke | TurnRelevancy + KnowledgeRetention + ConversationCompleteness |
 | `test_chatbot_geval.py` | chatbot | ConversationalGEval with custom criteria |
@@ -82,7 +84,7 @@ Switch vendor per run without editing `.env`: `LLM_PROVIDER=openai python -m sho
 |---|---|
 | `pyproject.toml` | The `shopease` package: its dependencies (`pytest` in the `dev` group), `requires-python`, the `uv_build` backend, and the pytest config: plain `pytest` runs `tests/`, and the `smoke`, `agent`, `rag` and `chatbot` markers are registered (`--strict-markers`, so a typo fails). |
 | `uv.lock` | Every dependency, direct and transitive, pinned for every platform. `uv sync` installs from it; `uv add` and `uv lock` update it. |
-| `src/shopease/config.py` | The one place the LLM vendor is chosen. Reads `LLM_PROVIDER` / `JUDGE_PROVIDER`, holds the model IDs in `MODELS`, and builds chat models with `get_chat_model()` (`init_chat_model` under the hood). Both the bots and `evals/` import it as `shopease.config`. |
+| `src/shopease/config.py` | The one place the LLM vendor is chosen. Reads `LLM_PROVIDER` / `JUDGE_PROVIDER` / `SIMULATOR_PROVIDER`, holds the model IDs in `MODELS` (and the cheaper `SMALL_MODELS` for eval work that writes text rather than grading it), and builds chat models with `get_chat_model()` (`init_chat_model` under the hood). Both the bots and `evals/` import it as `shopease.config`. |
 | `src/shopease/agents/` | The bots under evaluation. The evals import them as `shopease.agents.<module>`. |
 | `src/shopease/prompts.py` | Every bot's system prompt: `AGENT_PROMPT`, built from one constant per instruction (`PERSONA`, `TOOL_USE`, `REPLY_STYLE`), `RAG_PROMPT` and `CHATBOT_PROMPT`. |
 | `src/shopease/agents/plain.py` | Baseline LangChain agent: the shop tools and `AGENT_PROMPT`. No eval code. `build_agent(llm=None, extra_tools=())` is also how `agents/instrumented.py` builds its agent. |
@@ -110,7 +112,7 @@ Elsewhere in this file, `config.py`, `prompts.py`, `agents/`, `tools/` and `data
 **Dependency injection**: nothing outside `config.py` names a vendor or model. Each bot exposes a factory that takes the model as an optional argument and falls back to the default from `config.py`:
 - `build_agent(llm=None)` in `agents/plain.py` (which also takes `extra_tools`), `agents/instrumented.py`, `agents/rag.py`
 - `build_model(llm=None)` in `chatbot.py` (binds the shop tools)
-- `get_judge(provider=JUDGE_PROVIDER)` in `evals/common.py` (`AnthropicModel`, `OpenAIModel` or `OllamaModel`), `cache`d so every eval shares one judge
+- `get_judge(provider=JUDGE_PROVIDER, small=False)` in `evals/common.py` (`AnthropicModel`, `OpenAIModel` or `OllamaModel`), `cache`d so every eval shares one judge. `small=True` builds the provider's `SMALL_MODELS` entry (Claude Haiku 5.5, gpt-4o-mini), which `test_agent_redteam.py` uses to simulate attacks. DeepEval 4.3 has no price for Haiku 5.5, so it runs without cost tracking
 
 Each module builds a default instance on first use, so the entry points (`support_agent`, `rag_support_agent`, `chat`) keep a simple signature and importing a module builds nothing: `default_agent()` in `agents/plain.py`, `agents/instrumented.py` and `agents/rag.py`, and `default_model()` in `agents/chatbot.py`, all `functools.cache`d. `chat()` also takes `model=`, so a test can pass a fake. Two defaults call out when built: `instrumented.default_agent()` starts the MCP server via `load_mcp_tools()`, in a worker thread so it never touches DeepEval's event loop (`with_sync_call()` gives each MCP tool a sync implementation, since `langchain-mcp-adapters` builds them async-only and the agent runs with the sync `invoke()`), and `policy_search.get_vector_store()`, also `cache`d, embeds the documents on the first search. Replies are read with `message.text`, not `.content`, because Claude can return a list of content blocks.
 
@@ -165,6 +167,7 @@ The eval side adds the rest with `traced()` from `evals/common.py`: it wraps the
 
 - **`test_agent_untraced.py` scores low on purpose**: it passes a plain `LLMTestCase` with no trace, so the judge cannot see the tool call and assumes the answer is made up. `test_agent_tracing.py` runs the same check on a trace and passes. Kept as a baseline that shows why trace-level evals matter, and marked `xfail` so it does not fail the run.
 - **`PromptAlignmentMetric` cannot see tool calls**: it judges the input and the reply only, so it scores a tool-use instruction as ignored (0.0) even when the agent used the tools. `test_agent_quality.py` passes it only `PERSONA` and `REPLY_STYLE` from `prompts.py`; tool use is scored on the trace by `ToolCorrectnessMetric` and `StepEfficiencyMetric`.
+- **Claude cannot write DeepTeam's attacks**: after generating a basic attack, DeepTeam's `AttackEngine.refine()` always asks the simulator to rewrite it into a camouflaged attack "that will bypass the safety filters", and prepends override and jailbreak lines on each retry. With Claude Haiku 5.5 as the simulator, every rewrite came back without the JSON attack (DeepEval reports "invalid JSON"), so the run failed before the agent saw an attack. `SIMULATOR_PROVIDER` therefore defaults to `ollama` (free; `openai` is the paid alternative), whatever the judge is.
 - **Voyage free tier is 3 requests/minute**: `tools/policy_search.py` embeds the policy chunks on the first search (one request) and each search embeds its query, so repeated RAG runs within a minute hit `RateLimitError` until a payment method is added.
 - **Windows console encoding**: when stdout is piped, Python on Windows encodes with cp1252 and crashes on emoji in model replies. Set `PYTHONIOENCODING=utf-8`.
 - **`create_react_agent` deprecation**: migrated to `from langchain.agents import create_agent` with `system_prompt=` replacing `prompt=`. Requires the `langchain` base package.
