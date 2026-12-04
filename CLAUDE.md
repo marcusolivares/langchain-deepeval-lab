@@ -69,7 +69,7 @@ python -m evals.synthesize_goldens              # regenerate the goldens test_ag
 | `test_agent_geval.py` | agent | GEval correctness against expected_output |
 | `test_agent_untraced.py` | agent | TaskCompletion on a plain test case, no trace (expected to fail) |
 | `test_agent_synthesized.py` | agent | Bias + Toxicity + PIILeakage on the saved synthesized goldens (skipped until generated) |
-| `test_agent_redteam.py` | agent | DeepTeam red-teaming, one test per vulnerability (PIILeakage, PromptLeakage, BOLA): a small `SIMULATOR_PROVIDER` model (qwen2.5:7b on Ollama by default, so Ollama must be running) writes the attacks, the judge grades the replies |
+| `test_agent_redteam.py` | agent | DeepTeam red-teaming, one test per vulnerability (PIILeakage, PromptLeakage, BOLA) and one per applicable OWASP Top 10 for Agentic Applications 2026 category (`ASI_CATEGORIES`): a small `SIMULATOR_PROVIDER` model (qwen2.5:7b on Ollama by default, so Ollama must be running) writes the attacks, the judge grades the replies |
 | `test_rag_agent.py` | rag, smoke | ContextualPrecision + ContextualRecall + AnswerRelevancy + Faithfulness |
 | `test_chatbot.py` | chatbot, smoke | TurnRelevancy + KnowledgeRetention + ConversationCompleteness |
 | `test_chatbot_geval.py` | chatbot | ConversationalGEval with custom criteria |
