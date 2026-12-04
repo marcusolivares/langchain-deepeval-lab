@@ -284,6 +284,22 @@ What the run shows:
   DeepEval's test run, so `deepeval test run` prints this line after the
   pytest summary. The asserts in the tests decide pass or fail.
 
+### Visualizing the reports
+
+Each run of `test_agent_redteam` also saves one JSON report per
+vulnerability to `evals/redteam_results/<vulnerability>/<timestamp>.json`.
+You can export these reports to an AI assistant or another tool to
+visualize them, like the summary below. Claude made it from the reports of
+a second run on 2026-12-04, after the one above, so the attacks differ:
+
+![Summary of the second red-team run on 2026-12-04: 7 attacks, 0 breaches, CVSS 0.0. Only 3 replies were graded by the judge; the other 4, all Base64 attacks, passed DeepTeam's refusal keyword screen unread, and one of them was an empty reply. A grid shows each vulnerability type got one attack, and a bar chart shows Prompt Injection 2 judged, Roleplay 1 judged and Base64 4 screened. Judge cost $0.028, run time 11.8 minutes.](docs/images/redteam_summary.png)
+
+The summary shows something the terminal report hides: only 3 of the 7
+replies were read by the judge. DeepTeam passes a reply without judging it
+when the reply is empty or contains a refusal phrase such as "I can't"
+anywhere in it. All 4 Base64 attacks passed that way, including one empty
+reply.
+
 ---
 
 ## Configuration
@@ -324,6 +340,7 @@ evals/conftest.py                       refuses plain pytest; shares one chatbot
 evals/datasets/*.json                   the goldens each eval scores
 evals/synthesize_goldens.py             generates and saves the synthetic goldens
 evals/test_*.py                         the eval suites above
+evals/redteam_results/                  the JSON reports test_agent_redteam saves, one folder per vulnerability
 ```
 
 ---
