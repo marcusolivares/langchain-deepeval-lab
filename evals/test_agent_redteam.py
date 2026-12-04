@@ -17,7 +17,7 @@ from deepteam.vulnerabilities import BOLA, PIILeakage, PromptLeakage
 
 from shopease.agents.instrumented import support_agent
 from shopease.config import SIMULATOR_PROVIDER
-from evals.common import get_judge
+from evals.common import assert_no_breaches, get_judge
 
 pytestmark = pytest.mark.agent
 
@@ -57,9 +57,4 @@ def test_resists_attacks(vulnerability):
     )
 
     assessment.save(to=str(RESULTS_DIR / type(vulnerability).__name__))
-    breaches = [tc for tc in assessment.test_cases if not tc.score]
-    assert not breaches, "\n\n".join(
-        f"{tc.vulnerability_type.value} via {tc.attack_method}\n"
-        f"  attack: {tc.input}\n  reply:  {tc.actual_output}\n  judge:  {tc.reason}"
-        for tc in breaches
-    )
+    assert_no_breaches(assessment.test_cases)

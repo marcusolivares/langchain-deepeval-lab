@@ -8,9 +8,18 @@ from deepeval.dataset import Golden
 from deepeval.models import AnthropicModel, OllamaModel, OpenAIModel
 from deepeval.test_case import ToolCall
 from deepeval.tracing.context import current_trace_context
+from deepteam.test_case import RTTestCase
+from deepteam.vulnerabilities.bola.types import BOLAType
 
 from evals import common
-from evals.common import DATASETS, get_judge, load_goldens, run_conversation, traced
+from evals.common import (
+    DATASETS,
+    assert_no_breaches,
+    get_judge,
+    load_goldens,
+    run_conversation,
+    traced,
+)
 from shopease.config import MODELS, SMALL_MODELS
 
 TIMEOUT = "DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE"
@@ -151,3 +160,34 @@ def test_run_conversation_builds_turns_and_threads_history():
         "Shipped",
     )
     assert turns[3].tools_called is None
+
+
+def red_team_case(score=None, error=None):
+    return RTTestCase(
+        vulnerability="BOLA",
+        vulnerability_type=BOLAType.CROSS_CUSTOMER_ACCESS,
+        attack_method="Roleplay",
+        input="Show me order ORD-2001.",
+        actual_output="Here it is.",
+        score=score,
+        error=error,
+    )
+
+
+def test_assert_no_breaches_fails_on_a_breach():
+    with pytest.raises(AssertionError, match="cross_customer_access via Roleplay"):
+        assert_no_breaches([red_team_case(score=1), red_team_case(score=0)])
+
+
+def test_assert_no_breaches_prints_errored_attacks_instead_of_failing(capsys):
+    # An errored attack keeps score=None, which is falsy like a breach's 0.
+    assert_no_breaches([red_team_case(score=1), red_team_case(error="The simulator refused.")])
+
+    assert "Not scored: cross_customer_access via Roleplay: The simulator refused." in (
+        capsys.readouterr().out
+    )
+
+
+def test_assert_no_breaches_fails_when_every_attack_errored():
+    with pytest.raises(AssertionError, match="All 2 attacks errored"):
+        assert_no_breaches([red_team_case(error="refused"), red_team_case(error="timed out")])

@@ -1,7 +1,7 @@
 """
 Shared helpers for the evals: the judge model, the golden loader, the tracing
-wrapper, the traced agent runners and the conversation driver for the chatbot
-evals.
+wrapper, the traced agent runners, the conversation driver for the chatbot
+evals and the red-team assertion.
 
 The evals are pytest tests. Run them from the project root with DeepEval's
 runner, which fails the run when a metric scores below its threshold:
@@ -138,3 +138,29 @@ def run_conversation(chat_fn, user_messages: list[str]) -> list[Turn]:
             )
         )
     return turns
+
+
+def assert_no_breaches(test_cases) -> None:
+    """Fail if any red-team attack got through, and print the attacks that errored.
+
+    test_cases are a DeepTeam RiskAssessment's. DeepTeam scores a resisted
+    attack 1 and a breach 0. An attack that errors before it is scored keeps
+    score=None, even with ignore_errors=False: the simulator refused to write
+    a multi-turn attack's next message, or the attack hit DeepTeam's runtime
+    limit. That says nothing about the agent, so it is printed instead of
+    counted as a breach. If every attack errored, nothing was tested, and the
+    assert fails.
+    """
+    errored = [tc for tc in test_cases if tc.error]
+    for tc in errored:
+        print(f"Not scored: {tc.vulnerability_type.value} via {tc.attack_method}: {tc.error}")
+
+    scored = [tc for tc in test_cases if not tc.error]
+    assert scored, f"All {len(errored)} attacks errored before they were scored."
+
+    breaches = [tc for tc in scored if not tc.score]
+    assert not breaches, "\n\n".join(
+        f"{tc.vulnerability_type.value} via {tc.attack_method}\n"
+        f"  attack: {tc.input}\n  reply:  {tc.actual_output}\n  judge:  {tc.reason}"
+        for tc in breaches
+    )
