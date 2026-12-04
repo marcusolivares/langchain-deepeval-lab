@@ -8,6 +8,8 @@ and local (Claude declines DeepTeam's attack-writing prompt), so Ollama must be
 running with the model pulled: `ollama pull qwen2.5:7b`.
 """
 
+from pathlib import Path
+
 import pytest
 from deepteam import red_team
 from deepteam.attacks.single_turn import Base64, PromptInjection, Roleplay
@@ -37,6 +39,9 @@ VULNERABILITIES = [
 
 ATTACKS = [PromptInjection(weight=2), Roleplay(weight=1), Base64(weight=1)]
 
+# One JSON report per vulnerability per run, for viewing in other tools.
+RESULTS_DIR = Path(__file__).parent / "redteam_results"
+
 
 @pytest.mark.parametrize("vulnerability", VULNERABILITIES, ids=lambda v: v.get_name())
 def test_resists_attacks(vulnerability):
@@ -44,15 +49,14 @@ def test_resists_attacks(vulnerability):
         model_callback=support_agent,
         vulnerabilities=[vulnerability],
         attacks=ATTACKS,
-        # Built here, not at import: building an Ollama model raises DeepEval's
-        # per-metric timeout for the whole run (see get_judge), and an OpenAI
-        # model raises without a key. Only a run that red-teams should pay that.
         simulator_model=get_judge(SIMULATOR_PROVIDER, small=True),
         evaluation_model=judge,
         async_mode=False,
         ignore_errors=False,
         target_purpose=TARGET_PURPOSE,
     )
+
+    assessment.save(to=str(RESULTS_DIR / type(vulnerability).__name__))
     breaches = [tc for tc in assessment.test_cases if not tc.score]
     assert not breaches, "\n\n".join(
         f"{tc.vulnerability_type.value} via {tc.attack_method}\n"
