@@ -18,6 +18,52 @@ a different vendor grade the evals so that no model judges its own answers.
 
 ---
 
+## Quick start
+
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.13 or 3.14 (uv
+downloads one if needed). `langchain-voyageai` does not support Python 3.15
+yet.
+
+```bash
+uv sync                                    # .venv with the locked dependencies and shopease (editable)
+source .venv/bin/activate                  # PowerShell: .venv\Scripts\Activate.ps1
+cp .env.example .env                       # then fill in your keys
+
+python -m shopease.agents.instrumented     # run a bot on its own
+python -m shopease.agents.chatbot          # interactive; type 'quit' to exit
+
+pytest                                     # offline tests: fake models, free, no keys needed
+deepeval test run evals/                   # run every eval (about $0.50)
+deepeval test run evals/ -m smoke          # one suite per bot, about half the cost
+```
+
+`deepeval test run evals/` and `-m agent` also run the red-team test (see
+[Red teaming](#red-teaming)). That test needs [Ollama](https://ollama.com)
+running with `qwen2.5:7b` pulled, took 13 minutes in the last run, and is
+not in the $0.50 estimate. `-m smoke` skips it.
+
+Without uv, `pip install -e . --group dev` (pip 25.1 or later) installs the
+same packages but resolves their versions afresh instead of reading
+`uv.lock`.
+
+The bots are the installed `shopease` package, so they run from any
+directory. Run the evals from the project root. They are pytest tests run
+with DeepEval's runner: a metric below its threshold fails its test, and the run exits
+non-zero, so the same command works as a regression check in CI. Select a
+bot with `-m agent`, `-m rag` or `-m chatbot`, or pass a single test file.
+
+To switch vendor for a single run:
+
+```bash
+LLM_PROVIDER=openai python -m shopease.agents.instrumented          # bash
+$env:LLM_PROVIDER="openai"; python -m shopease.agents.instrumented  # PowerShell
+```
+
+To view traces and scores in a dashboard, run `deepeval login` or set
+`CONFIDENT_API_KEY` in `.env`. No code changes are needed.
+
+---
+
 ## Highlights
 
 - **Provider-agnostic.** Only `config.py` names a vendor or model. Every bot
@@ -237,47 +283,6 @@ What the run shows:
   `red_team()` keeps its own test cases instead of adding them to
   DeepEval's test run, so `deepeval test run` prints this line after the
   pytest summary. The asserts in the tests decide pass or fail.
-
----
-
-## Quick start
-
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.13 or 3.14 (uv
-downloads one if needed). `langchain-voyageai` does not support Python 3.15
-yet.
-
-```bash
-uv sync                                    # .venv with the locked dependencies and shopease (editable)
-source .venv/bin/activate                  # PowerShell: .venv\Scripts\Activate.ps1
-cp .env.example .env                       # then fill in your keys
-
-python -m shopease.agents.instrumented     # run a bot on its own
-python -m shopease.agents.chatbot          # interactive; type 'quit' to exit
-
-pytest                                     # offline tests: fake models, free, no keys needed
-deepeval test run evals/                   # run every eval (about $0.50)
-deepeval test run evals/ -m smoke          # one suite per bot, about half the cost
-```
-
-Without uv, `pip install -e . --group dev` (pip 25.1 or later) installs the
-same packages but resolves their versions afresh instead of reading
-`uv.lock`.
-
-The bots are the installed `shopease` package, so they run from any
-directory. Run the evals from the project root. They are pytest tests run
-with DeepEval's runner: a metric below its threshold fails its test, and the run exits
-non-zero, so the same command works as a regression check in CI. Select a
-bot with `-m agent`, `-m rag` or `-m chatbot`, or pass a single test file.
-
-To switch vendor for a single run:
-
-```bash
-LLM_PROVIDER=openai python -m shopease.agents.instrumented          # bash
-$env:LLM_PROVIDER="openai"; python -m shopease.agents.instrumented  # PowerShell
-```
-
-To view traces and scores in a dashboard, run `deepeval login` or set
-`CONFIDENT_API_KEY` in `.env`. No code changes are needed.
 
 ---
 
